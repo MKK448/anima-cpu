@@ -2,7 +2,7 @@
 
 日本語 | [English](README.en.md)
 
-**バージョン: v1.1**（[変更履歴](#変更履歴)。モデルの Anima Turbo v1.1 とは別の番号）
+**バージョン: v1.2**（[変更履歴](#変更履歴)。モデルの Anima Turbo v1.1 とは別の番号）
 
 GPUなしのCPU環境（Muse VMなど、空きメモリ約1.1GB）で Anima のイラストを生成するための手順とスクリプトです。
 
@@ -11,19 +11,19 @@ GPUなしのCPU環境（Muse VMなど、空きメモリ約1.1GB）で Anima の�
 ## 何ができるか
 
 - stable-diffusion.cpp（sd-cli）+ 最小構成モデルで、CPUのみでAnimaのイラストを生成
-- Muse VM での実測（2026-12-23、今の Q4 モデル、各1回）。Muse は共有CPUのため、混み具合で2倍近く変わる:
+- Muse VM での実測（今の Q4 モデル、各1回）。Muse は共有CPUのため、混み具合で2倍近く変わる:
 
   | 設定 | CPUが空いているとき | 混んでいるとき |
   |---|---|---|
-  | 512×512・4ステップ | 1分24秒 | 未計測 |
-  | 512×512・キャラLoRAあり | 未計測 | 2分38秒 |
-  | 832×1216・二段階生成 | 2分45秒 | 5分10秒 |
-  | 512×512・参照画像あり（SnapRef）、1枚目 | 未計測 | 3分15秒〜3分28秒 |
-  | 512×512・参照画像あり（SnapRef）、同じ参照画像の2枚目 | 未計測 | 2分38秒 |
+  | 512×512・4ステップ（v1.2） | 1分16秒 | 未計測 |
+  | 832×1216・二段階生成（v1.2） | 2分09秒 | 未計測（v1.1 は 5分10秒） |
+  | 512×512・キャラLoRAあり（v1.1） | 未計測 | 2分38秒 |
+  | 512×512・参照画像あり（SnapRef、v1.1）、1枚目 | 未計測 | 3分15秒〜3分28秒 |
+  | 512×512・参照画像あり（SnapRef、v1.1）、同じ参照画像の2枚目 | 未計測 | 2分38秒 |
 
-  空いているときの値は1つ前の sd-cli（anima-lowmem-4）、混んでいるときの値は今の sd-cli（anima-lowmem-5）で計測。
+  512×512 と 832×1216 二段階生成の空いているときの値は v1.2（anima-lowmem-6、2026-12-27）で計測。混んでいるときの値は v1.1（anima-lowmem-5、2026-12-23）。
   - キャラLoRAを使うと以前は約1.3倍かかった。今の sd-cli では上乗せがほぼなくなった（WSL2で計測。Muse では上乗せ分を比べていない）。空きメモリが少ないとデコードが遅くなる
-  - 832×1216 などの大きい画像は、半分のサイズで描いてから拡大して仕上げる二段階生成で、時間が約4割になる（Muse の実測で 約7分 → 2分45秒）。同じシードでも構図は変わる
+  - 832×1216 などの大きい画像は、半分のサイズで描いてから拡大して仕上げる二段階生成で、時間が約4割になる（Muse の実測で 約7分 → v1.1 で 2分45秒〜3分15秒 → v1.2 で 2分09秒）。同じシードでも構図は変わる
   - 測定値と設定の根拠は [docs/benchmarks.md](docs/benchmarks.md)（英語）
 - sd-scripts形式のキャラLoRAを sd.cpp 形式に変換して適用可能（`tools/convert_lora.py`、手順は SKILL.md）
 - **LoRAなしで、参照画像1枚からキャラを再現**（[SnapRef](https://github.com/ArcAnima/SnapRef) v3 を sd.cpp に移植。`-r 画像 --snapref snapref_v3.safetensors`）。同じ参照画像の2枚目からは、保存した解析結果を使うので短くなる（Muse の実測で 3分15秒 → 2分38秒）
@@ -35,7 +35,7 @@ GPUなしのCPU環境（Muse VMなど、空きメモリ約1.1GB）で Anima の�
 | | 以前（Q3） | 今（Q4＋低メモリ版 sd-cli） |
 |---|---|---|
 | 圧縮前のモデルとの近さ（PSNR、6プロンプト平均） | 12.3 dB | 16.7 dB |
-| 最大メモリ | 1876 MiB | 約 1140 MiB（描画中。画像への変換中は約 720 MiB） |
+| 最大メモリ | 1876 MiB | 約 1140 MiB（描画中。画像への変換中は約 250 MiB） |
 | サンプリング（メモリ上限 1000 MB / 800 MB） | 83.7秒 / 84.7秒 | 86.6秒 / 84.4秒 |
 
 - モデルは約290MB大きいが（公開版は約360MB）、1回で済む計算の重みを先に手放し、空きメモリに入らない分だけをディスクから流し読みするので、描画のメモリと時間はほぼ変わらない。
@@ -110,7 +110,7 @@ bash ~/anima-cpu/install.sh
 
 ### bin-lowmem/ の sd-cli について
 
-SnapRef を移植した [sepiablue-ai/stable-diffusion.cpp](https://github.com/sepiablue-ai/stable-diffusion.cpp/tree/anima-snapref)（ブランチ `anima-snapref`、c449be7）に、[patches/anima_lowmem.patch](patches/anima_lowmem.patch)（低メモリ化）と [patches/tae_skip_frames.patch](patches/tae_skip_frames.patch)（画像への変換の無駄を省く）、[patches/modulate_simd.patch](patches/modulate_simd.patch) と [patches/ggml_attention.patch](patches/ggml_attention.patch)（計算の無駄を省く。後者は `ggml` フォルダで当てる）、[patches/snapref_cache.patch](patches/snapref_cache.patch)（SnapRef の解析結果を保存して使い回す。最後に当てる）を当て、公式の Linux リリースと同じ CMake 設定に `GGML_LLAMAFILE=ON` を加えてビルドしたもの（LoRA の計算とデコードが速くなる。小数の丸め順が変わるので、以前のビルドと画像がごくわずかに違う）。どのパッチも画像を変えない（SnapRef を使うときだけ、丸めの違いでごくわずかに変わる）。`SD_ANIMA_LOWMEM=0` で低メモリ化を切り、`SD_ANIMA_RAM_MB=N` で重みに使うメモリを指定できる（既定は空きメモリ − 300MB）。SnapRef を使うときの最大メモリは、参照画像ごとの1枚目が 2034 MiB、2枚目から 1389 MiB（512×512、WSL2）。
+SnapRef を移植した [sepiablue-ai/stable-diffusion.cpp](https://github.com/sepiablue-ai/stable-diffusion.cpp/tree/anima-snapref)（ブランチ `anima-snapref`、c449be7）に、[patches/anima_lowmem.patch](patches/anima_lowmem.patch)（低メモリ化）と [patches/tae_skip_frames.patch](patches/tae_skip_frames.patch)（画像への変換の無駄を省く）、[patches/modulate_simd.patch](patches/modulate_simd.patch) と [patches/ggml_attention.patch](patches/ggml_attention.patch)（計算の無駄を省く。後者は `ggml` フォルダで当てる）、[patches/snapref_cache.patch](patches/snapref_cache.patch)（SnapRef の解析結果を保存して使い回す）、[patches/tae_bands.patch](patches/tae_bands.patch)（画像への変換を横長の帯に分けて行い、メモリを減らす）、[patches/trim_text.patch](patches/trim_text.patch)（文章の空き枠の計算を省く）、[patches/ggml_cpu_opt.patch](patches/ggml_cpu_opt.patch)（`im2col` の行単位並列化と連続アクセス化、`quantize_row_q8_K` の AVX-512/AVX2 SIMD 化、AVX-512 BF16 対応 CPU での Flash Attention BF16 化と SoftMax 最適化。`ggml` フォルダで `ggml_attention.patch` の後に当てる）をこの順に当て、公式の Linux リリースと同じ CMake 設定に `GGML_LLAMAFILE=ON` を加えてビルドしたもの（LoRA の計算とデコードが速くなる。小数の丸め順が変わるので、以前のビルドと画像がごくわずかに違う）。`trim_text.patch` や AVX-512 BF16 Flash Attention は計算の丸めがごくわずかに変わり、4ステップの生成では同じシードでも細部が v1.1 と変わる（画質の低下は見られない）。`SD_ANIMA_LOWMEM=0` で低メモリ化を切り、`SD_ANIMA_RAM_MB=N` で重みに使うメモリを指定できる（既定は空きメモリ − 300MB）。`SD_ANIMA_TRIM_TEXT=0` で空き枠の省略を、`SD_TAE_BAND_MB=0` で帯に分ける処理を、`SD_FA_BF16=0` で AVX-512 BF16 Flash Attention をそれぞれ切れる。SnapRef を使うときの最大メモリは、参照画像ごとの1枚目が 2034 MiB、2枚目から 1389 MiB（512×512、WSL2）。
 
 ## ライセンス
 
@@ -124,10 +124,16 @@ Animaは CircleStone Labs Non-Commercial License。モデルと派生物（LoRA�
 
 ## 状態
 
-- **Muse の VM（2026-12-23、公開版の Q4_K_M）:** 512×512、832×1216 の二段階生成、キャラLoRA、SnapRef（解析結果の保存と読み込み）を確認済み。
-- **WSL2（Ubuntu 24.04）:** 同じものを Anima base の Q4 で確認済み。
+- **Muse の VM（2026-12-27、v1.2、公開版の Q4_K_M）:** 512×512（1分16秒、専有メモリ最大 205 MiB）、832×1216 二段階生成（2分09秒、専有メモリ最大 477 MiB）を確認済み。キャラLoRA と SnapRef は v1.1（2026-12-23）で確認済み。
+- **WSL2（Ubuntu 24.04、v1.2）:** 512×512、832×1216 二段階生成、キャラLoRA、SnapRef、オフライン導入を Anima base の Q4 で確認済み。
 
 ## 変更履歴
+
+### v1.2（2026-12-27）
+
+- 画像への変換に使うメモリを削減（Muse 実測で、512×512 の専有メモリは 624 → 205 MiB、832×1216 は 2316 → 477 MiB）。画像は変わらない。832×1216 でも分割の指定（`--vae-tiling`）がいらなくなった
+- `im2col` の並列化・連続アクセス化により、画像への変換（デコード）を高速化（Muse 実測で 512×512 が 6.54 → 3.76 秒、832×1216 が 38.69 → 14.41 秒）
+- テキストの空き枠省略、`quantize_row_q8_K` の AVX-512/AVX2 SIMD 化、AVX-512 BF16 対応 CPU での Flash Attention 高速化により、描画を短縮（Muse 実測で 512×512 全体 91.3 → 75.7 秒、832×1216 二段階全体 195.5 → 128.6 秒）。丸めの違いで、同じシードでも画像の細部が v1.1 と変わる（`SD_FA_BF16=0` で BF16 のみ無効化可）
 
 ### v1.1（2026-12-23）
 

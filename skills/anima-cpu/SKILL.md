@@ -65,9 +65,9 @@ bin-lowmem/sd-cli --diffusion-model anima-q4.gguf --llm qwen3-q4.gguf \
   It draws 4 steps at half the width and height and finishes with 1 step at full size, in about 40% of the time on WSL2.
   For another size, give half of it to `-W` / `-H`, both multiples of 16, and stay near or above the pixel count of
   416×608. The composition differs from a one-stage image of the same seed. On Muse 832×1216 took about
-  2 min 45 s with the tiling below, and 5 min 10 s when the VM was busy (one stage: about 7 minutes). Decoding 832×1216 needs about 2.4 GB; with less `available` in `free -m`, as on Muse,
-  add `--vae-tiling --vae-tile-size 448 --vae-tile-overlap 0.15`. Use these tile options for
-  large images only: at 512×512 they are slower than plain `--vae-tiling`. Works with SnapRef (section 4).
+  2 min 45 s, and 5 min 10 s when the VM was busy (one stage: about 7 minutes). Works with SnapRef (section 4).
+- **No `--vae-tiling`.** sd-cli decodes in bands by itself: about 200 MB at 512×512 and 480 MB at 832×1216, with the same
+  image as decoding it whole. Tiling is slower.
 - **Memory.** sd-cli reads `MemAvailable` when it starts and, when the model does not fit, streams part of it from the
   disk. Do not start two sd-cli at once: they would keep each other's weights in memory.
 - `-t 2` is for Muse, where more threads run slower. Elsewhere leave `-t` out.

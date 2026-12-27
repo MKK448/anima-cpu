@@ -274,3 +274,64 @@ the published Turbo Q4_K_M, see the next section.
 In the last three runs 210 to 1035 MB were free. The VM was busier during the anima-lowmem-5 runs: at 512×512 decoding, which did not change between the versions, took 1.6 times
 as long. So they show what the saved reference gains (38 s), not how the two versions compare. In the images of
 the second, fifth and sixth rows the user found no breakdown or tile seams.
+
+## Decoding in bands, text without its padding (v1.2, 2026-12-23, WSL2)
+
+Intel Core i3-12100F, `-t 2`, a Q4 of anima-base v1.0, against anima-lowmem-5. The runs of a table ran at the same time on
+separate cores, so their seconds compare with each other only. One run each unless stated.
+
+`patches/tae_bands.patch`: every stage of TAEHV works on bands of rows and one frame at a time. A band takes the 1 to 3 rows
+around it that its convolutions reach and keeps only the rows that saw all their neighbours, so the image is that of
+decoding it whole. `SD_TAE_BAND_MB` is the size of a band's largest buffer (default 64, 0: no bands).
+
+| Decoding | Time | Anonymous memory | Image |
+|---|---|---|---|
+| 512×512, before | 5.42 s | 617 MiB | |
+| 512×512, bands | 5.26 s | 201 MiB | identical to the bit |
+| 832×1216, before, 448 px tiles | 28.39 s | 534 MiB | 61.9 dB against untiled |
+| 832×1216, bands | 25.81 s | 480 MiB | identical to the bit to untiled |
+
+Untiled, 832×1216 took 2302 MiB before.
+
+`patches/trim_text.patch`: the text is padded with zeros to 512 rows, of which a prompt fills some 10 to 70. K and V of a zero
+row are zero, so it adds 1 to the softmax sum of cross-attention and nothing else. The zero rows are left out and one sink
+of ln(rows left out) stands for them. Sampling, two runs with the cores swapped, 512×512, 2 steps: 43.41 s → 40.57 s and
+42.00 s → 39.56 s; 832×1216, 1 step: 141.3 s → 135.3 s.
+
+The attention agrees to a relative 1.5e-7, and 1 or 2 steps to 43 to 47 dB (also with a LoRA, SnapRef and CFG 3). With 4 steps
+and the Turbo LoRA the details move: 24.7 and 20.5 dB for two seeds, one with a ribbon of another colour. Another rounding
+order alone (`GGML_LLAMAFILE=OFF`) moves them as much: 23.5 and 22.5 dB. No breakdown was seen. `SD_ANIMA_TRIM_TEXT=0` keeps
+the padding.
+
+With 16 of 28 blocks streamed, the image is identical to the bit to the one without streaming; so are the images of SnapRef
+with its reference read, saved and loaded. Two stages (416×608, 4 steps, then 832×1216, 1 step, with the Turbo LoRA; one seed, both at the same time): 220.9 s with 448 px tiles before, 214.4 s now (91.6 + 107.3 → 86.7 + 105.6 s of sampling, decoding 20.5 and 20.6 s), no breakdown or seams. The peak of anonymous memory from the second stage on, about 640 MiB, comes from its sampling and is the same in both.
+
+Not measured: Muse and the published Turbo Q4_K_M.
+
+## CPU kernel optimizations (`patches/ggml_cpu_opt.patch`, v1.2, 2026-12-27)
+
+Profiling v1.1 on Muse (AMD EPYC 9D25, `libggml-cpu-zen4.so`, `-t 2`, published Q4_K_M, `ITIMER_PROF` 5 ms) showed three large CPU hotspots besides the K-quant tiled matmul: `ggml_compute_forward_im2col` (55% of decoding), scalar `quantize_row_q8_K_ref` (5.1 to 5.8% of sampling), and F32 `flash_attn_ext_tiled` + `soft_max` (16.2% at 512×512, 28.1% at two-stage 832×1216).
+
+`patches/ggml_cpu_opt.patch` (applied inside `ggml` after `patches/ggml_attention.patch`) addresses all three:
+- `im2col` (`ops.cpp`): parallelizes across contiguous `(in, ioh)` rows (eliminating false sharing on adjacent channels) and stages 16-pixel strips in L1 with SIMD `ggml_cpu_fp32_to_fp16` so both input reads and output writes are sequential. Bit-identical output.
+- `quantize_row_q8_K` (`arch/x86/quants.c`): AVX-512 (16-wide) and AVX2 (8-wide) SIMD implementations matching `quantize_row_q8_K_ref` to the bit (checked across 8,192 blocks including zeros and ±max ties; 3.5× faster on AVX2).
+- Flash attention & SoftMax (`simd-gemm.h`, `ops.cpp`, `vec.cpp`): AVX-512 BF16 path (`_mm512_dpbf16_ps`, 6×4 microkernel, K/V packed in BF16 pairs at half memory, scale folded into Q; `SD_FA_BF16=0` falls back to 6×4 F32), plus hoisted horizontal sum in `ggml_vec_soft_max_f32`. In an equivalent BF16 rounding test on WSL2 (Q4 of anima-base v1.0): 45.85 dB at 1 step, 21.79 dB at 4 steps with Turbo LoRA (comparable to `GGML_LLAMAFILE=ON` / `trim_text.patch`), no visible breakdown.
+
+### WSL2 (i3-12100F, `alderlake`, `-t 2`, 1 step, Q4 of anima-base v1.0, vs earlier v1.2 without `ggml_cpu_opt.patch`)
+
+| Condition | Before (v1.2) | After (`+ggml_cpu_opt`) | vs before |
+|---|---|---|---|
+| 512×512 (1 step): sampling / decode / total | 18.50 / 4.51 / 24.93 s | 17.15 / 3.17 / 21.21 s | total -14.9% (decode -29.7%), 46.75 dB |
+| Two-stage 832×1216 (1+1 steps): sampling / decode / total | 30.27+78.74 / 16.92 / 126.84 s | 15.99+75.38 / 12.46 / 104.64 s | total -17.5% (decode -26.4%), 45.18 dB |
+
+### Muse (AMD EPYC 9D25, `zen4`, `-t 2`, published Q4_K_M, 4 steps / 4+1 steps, one run each)
+
+| Condition | Version | Free | Sampling | Decode | Total | Peak anon RSS |
+|---|---|---|---|---|---|---|
+| 512×512 | v1.1 (`lowmem-5`) | 331 MiB | 81.29 s (2–4: 18.4 s/it) | 6.54 s | 91.28 s | 624 MiB |
+| 512×512 | v1.2 (`+ggml_cpu_opt`) | 815 MiB | 68.75 s (2–4: 13.6 s/it) | 3.76 s | 75.66 s | 205 MiB |
+| Two-stage 832×1216 | v1.1 (`lowmem-5`) | 1011 MiB | 75.15 + 78.37 s | 38.69 s | 195.45 s | 2316 MiB |
+| Two-stage 832×1216 | v1.2 (`SD_FA_BF16=0`) | 1311 MiB | 58.17 + 73.02 s | 13.86 s | 148.43 s | 481 MiB |
+| Two-stage 832×1216 | v1.2 (`SD_FA_BF16=1`, default) | 1431 MiB | 52.21 + 59.91 s | 14.41 s | 128.57 s | 477 MiB |
+
+In the Muse profiles (`ITIMER_PROF` 5 ms), `im2col` (+ `fp32_to_fp16`) dropped from 3,973 to 609 samples at 832×1216 (6.5× faster) and 1,007 to 181 at 512×512 (5.6× faster); `quantize_row_q8_K` dropped from 2,125 to 892 samples (2.4×) and 1,108 to 401 (2.8×); AVX-512 BF16 flash attention dropped from 9,191 (`SD_FA_BF16=0`) to 4,783 samples (`SD_FA_BF16=1`, 1.92× faster, saving 19.9 s on two-stage 832×1216). Swap I/O was 0 MiB in all runs. The 512×512 output image on Muse was checked and showed no issues.

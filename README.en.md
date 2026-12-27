@@ -2,7 +2,7 @@
 
 [日本語](README.md) | English
 
-**Version: v1.1** ([changes](#changes); not related to the number of the model, Anima Turbo v1.1)
+**Version: v1.2** ([changes](#changes); not related to the number of the model, Anima Turbo v1.1)
 
 Steps and scripts for generating Anima illustrations on a CPU-only machine without a GPU (such as a Muse VM with about 1.1 GB of free memory).
 
@@ -11,19 +11,19 @@ This is an unofficial project, not affiliated with Anima's developer (CircleSton
 ## What it does
 
 - Generates Anima illustrations on the CPU alone with stable-diffusion.cpp (sd-cli) and a minimal set of models
-- Measured on a Muse VM (2026-12-23, the current Q4 model, one run each). Muse's CPUs are shared, so times vary by nearly 2× with the load:
+- Measured on a Muse VM (the current Q4 model, one run each). Muse's CPUs are shared, so times vary by nearly 2× with the load:
 
   | Setting | CPU idle | CPU busy |
   |---|---|---|
-  | 512×512, 4 steps | 1 min 24 s | not measured |
-  | 512×512 with a character LoRA | not measured | 2 min 38 s |
-  | 832×1216, two stages | 2 min 45 s | 5 min 10 s |
-  | 512×512 with a reference picture (SnapRef), first image | not measured | 3 min 15 s to 3 min 28 s |
-  | 512×512 with a reference picture (SnapRef), next image of the same picture | not measured | 2 min 38 s |
+  | 512×512, 4 steps (v1.2) | 1 min 16 s | not measured |
+  | 832×1216, two stages (v1.2) | 2 min 09 s | not measured (v1.1: 5 min 10 s) |
+  | 512×512 with a character LoRA (v1.1) | not measured | 2 min 38 s |
+  | 512×512 with a reference picture (SnapRef, v1.1), first image | not measured | 3 min 15 s to 3 min 28 s |
+  | 512×512 with a reference picture (SnapRef, v1.1), next image of the same picture | not measured | 2 min 38 s |
 
-  The idle times were measured with the previous sd-cli (anima-lowmem-4), the busy ones with the current one (anima-lowmem-5).
+  The idle times for 512×512 and two-stage 832×1216 were measured with v1.2 (anima-lowmem-6, 2026-12-27); the busy times are with v1.1 (anima-lowmem-5, 2026-12-23).
   - A character LoRA used to make it about 1.3 times longer; with the current sd-cli it adds almost nothing (measured on WSL2; the difference was not measured on Muse). Little free memory slows decoding down
-  - Large images such as 832×1216 take about 40% of the time in two stages: drawn at half size, then enlarged and finished (measured on Muse: about 7 min → 2 min 45 s). The composition differs for the same seed
+  - Large images such as 832×1216 take about 40% of the time in two stages: drawn at half size, then enlarged and finished (measured on Muse: about 7 min → 2 min 45 s to 3 min 15 s in v1.1 → 2 min 09 s in v1.2). The composition differs for the same seed
   - The measurements and the reasons for the settings are in [docs/benchmarks.md](docs/benchmarks.md)
 - Converts character LoRAs in sd-scripts format to the sd.cpp format so they can be applied (`tools/convert_lora.py`; see SKILL.md)
 - **Draws the character of one reference picture, without a LoRA** ([SnapRef](https://github.com/ArcAnima/SnapRef) v3, ported to sd.cpp: `-r picture --snapref snapref_v3.safetensors`). From the second image of the same picture on, what was read from it is reused, which takes less time (measured on Muse: 3 min 15 s → 2 min 38 s)
@@ -35,7 +35,7 @@ This is an unofficial project, not affiliated with Anima's developer (CircleSton
 | | Before (Q3) | Now (Q4 + low-memory sd-cli) |
 |---|---|---|
 | Closeness to the unquantized model (PSNR, mean of 6 prompts) | 12.3 dB | 16.7 dB |
-| Peak memory | 1876 MiB | about 1140 MiB (while sampling; about 720 MiB while decoding) |
+| Peak memory | 1876 MiB | about 1140 MiB (while sampling; about 250 MiB while decoding) |
 | Sampling (memory limit 1000 MB / 800 MB) | 83.7 s / 84.7 s | 86.6 s / 84.4 s |
 
 - The model is about 290 MB larger (the published one about 360 MB), but weights needed only once are released first and only what does not fit in free memory is streamed from the disk, so sampling memory and time stay about the same.
@@ -110,7 +110,7 @@ The model files are not part of this repository. install.sh fetches them from th
 
 ### The sd-cli in bin-lowmem/
 
-[sepiablue-ai/stable-diffusion.cpp](https://github.com/sepiablue-ai/stable-diffusion.cpp/tree/anima-snapref) (branch `anima-snapref`, c449be7), which has SnapRef ported to it, with [patches/anima_lowmem.patch](patches/anima_lowmem.patch) (low memory), [patches/tae_skip_frames.patch](patches/tae_skip_frames.patch) (less work in decoding), [patches/modulate_simd.patch](patches/modulate_simd.patch) and [patches/ggml_attention.patch](patches/ggml_attention.patch) (less work in sampling; apply the latter inside `ggml`), and [patches/snapref_cache.patch](patches/snapref_cache.patch) (saves and reuses what SnapRef reads from the picture; apply it last) applied and built with the CMake options of the upstream Linux release plus `GGML_LLAMAFILE=ON` (faster LoRAs and decoding; the rounding order changes, so images differ very slightly from earlier builds). None of the patches alters the images (with SnapRef, rounding makes a very slight difference). `SD_ANIMA_LOWMEM=0` turns the low-memory change off, and `SD_ANIMA_RAM_MB=N` sets the memory for the weights (default: available memory − 300 MB). With SnapRef the peak memory is 2034 MiB for the first image of a picture and 1389 MiB for later ones (512×512, WSL2).
+[sepiablue-ai/stable-diffusion.cpp](https://github.com/sepiablue-ai/stable-diffusion.cpp/tree/anima-snapref) (branch `anima-snapref`, c449be7), which has SnapRef ported to it, with [patches/anima_lowmem.patch](patches/anima_lowmem.patch) (low memory), [patches/tae_skip_frames.patch](patches/tae_skip_frames.patch) (less work in decoding), [patches/modulate_simd.patch](patches/modulate_simd.patch) and [patches/ggml_attention.patch](patches/ggml_attention.patch) (less work in sampling; apply the latter inside `ggml`), [patches/snapref_cache.patch](patches/snapref_cache.patch) (saves and reuses what SnapRef reads from the picture), [patches/tae_bands.patch](patches/tae_bands.patch) (decodes in bands of rows, with less memory), [patches/trim_text.patch](patches/trim_text.patch) (leaves out the padding of the text) and [patches/ggml_cpu_opt.patch](patches/ggml_cpu_opt.patch) (row-parallel sequential `im2col`, AVX-512/AVX2 `quantize_row_q8_K`, AVX-512 BF16 flash attention, and hoisted SoftMax reduction; apply inside `ggml` after `ggml_attention.patch`) applied in this order and built with the CMake options of the upstream Linux release plus `GGML_LLAMAFILE=ON` (faster LoRAs and decoding; the rounding order changes, so images differ very slightly from earlier builds). `trim_text.patch` and AVX-512 BF16 flash attention change the rounding very slightly, and with 4 steps the details of an image differ from v1.1 for the same seed (no loss of quality was seen). `SD_ANIMA_LOWMEM=0` turns the low-memory change off, and `SD_ANIMA_RAM_MB=N` sets the memory for the weights (default: available memory − 300 MB). `SD_ANIMA_TRIM_TEXT=0` keeps the text padding, `SD_TAE_BAND_MB=0` turns off banded decoding, and `SD_FA_BF16=0` turns off AVX-512 BF16 flash attention. With SnapRef the peak memory is 2034 MiB for the first image of a picture and 1389 MiB for later ones (512×512, WSL2).
 
 ## License
 
@@ -124,10 +124,16 @@ Anima is under the CircleStone Labs Non-Commercial License. The model and its de
 
 ## Status
 
-- **Muse's VM (2026-12-23, the published Q4_K_M):** 512×512, 832×1216 in two stages, a character LoRA, and SnapRef (saving and reusing what was read from the picture) were checked.
-- **WSL2 (Ubuntu 24.04):** the same, with a Q4 of Anima base.
+- **Muse's VM (2026-12-27, v1.2, the published Q4_K_M):** 512×512 (1 min 16 s, peak anonymous memory 205 MiB) and 832×1216 in two stages (2 min 09 s, peak anonymous memory 477 MiB) were checked. A character LoRA and SnapRef were checked with v1.1 (2026-12-23).
+- **WSL2 (Ubuntu 24.04, v1.2):** 512×512, 832×1216 in two stages, a character LoRA, SnapRef, and offline install were checked with a Q4 of Anima base.
 
 ## Changes
+
+### v1.2 (2026-12-27)
+
+- Less memory for decoding (measured on Muse: anonymous memory 624 → 205 MiB at 512×512, 2316 → 477 MiB at 832×1216). The images do not change, and 832×1216 no longer needs `--vae-tiling`
+- Faster decoding via row-parallel sequential `im2col` (measured on Muse: 6.54 → 3.76 s at 512×512, 38.69 → 14.41 s at 832×1216)
+- Faster sampling via trimmed text padding, AVX-512/AVX2 `quantize_row_q8_K`, and AVX-512 BF16 flash attention (measured on Muse: 91.3 → 75.7 s at 512×512, 195.5 → 128.6 s at two-stage 832×1216). Rounding differs, so the details of an image differ from v1.1 for the same seed (`SD_FA_BF16=0` turns off BF16 flash attention)
 
 ### v1.1 (2026-12-23)
 
