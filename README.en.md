@@ -11,22 +11,38 @@ This is an unofficial project, not affiliated with Anima's developer (CircleSton
 ## What it does
 
 - Generates Anima illustrations on the CPU alone with stable-diffusion.cpp (sd-cli) and a minimal set of models
-- Measured on a Muse VM (the current Q4 model, one run each). Muse's CPUs are shared, so times vary by nearly 2× with the load:
+- Measured on a Muse VM (the current Q4 model, AMD EPYC 9D25 / `zen4`). Muse's CPUs are shared, so times vary by nearly 2× with the load and free memory:
 
-  | Setting | CPU idle | CPU busy |
+  | Setting | v1.2 (CPU idle) | v1.1 reference |
   |---|---|---|
-  | 512×512, 4 steps (v1.2) | 1 min 16 s | not measured |
-  | 832×1216, two stages (v1.2) | 2 min 09 s | not measured (v1.1: 5 min 10 s) |
-  | 512×512 with a character LoRA (v1.1) | not measured | 2 min 38 s |
-  | 512×512 with a reference picture (SnapRef, v1.1), first image | not measured | 3 min 15 s to 3 min 28 s |
-  | 512×512 with a reference picture (SnapRef, v1.1), next image of the same picture | not measured | 2 min 38 s |
+  | 512×512, 4 steps | 1 min 16 s (low free RAM: 1 min 32 s) | 1 min 31 s |
+  | 832×1216, two stages (t2i) | 2 min 09 s to 2 min 19 s | 2 min 58 s to 3 min 15 s (busy: 5 min 10 s) |
+  | 832×1216, two stages (character LoRA) | 3 min 05 s | 3 min 20 s |
+  | 832×1216, two stages (SnapRef, cache hit) | 3 min 11 s (first: 3 min 45 s) | 3 min 47 s |
+  | 512×512, character LoRA | not measured | 2 min 38 s (busy) |
+  | 512×512, SnapRef, first / next image | not measured | 3 min 15 s to 3 min 28 s / 2 min 38 s (busy) |
 
-  The idle times for 512×512 and two-stage 832×1216 were measured with v1.2 (anima-lowmem-6, 2026-12-27); the busy times are with v1.1 (anima-lowmem-5, 2026-12-23).
-  - A character LoRA used to make it about 1.3 times longer; with the current sd-cli it adds almost nothing (measured on WSL2; the difference was not measured on Muse). Little free memory slows decoding down
-  - Large images such as 832×1216 take about 40% of the time in two stages: drawn at half size, then enlarged and finished (measured on Muse: about 7 min → 2 min 45 s to 3 min 15 s in v1.1 → 2 min 09 s in v1.2). The composition differs for the same seed
-  - The measurements and the reasons for the settings are in [docs/benchmarks.md](docs/benchmarks.md)
+  The v1.2 figures were measured with `anima-lowmem-6` (2026-12-27, EPYC 9D25). See the comparison below and [docs/benchmarks.md](docs/benchmarks.md) for the same-host comparison and details.
+  - Large images such as 832×1216 take about 40% of the time in two stages: drawn at half size, then enlarged and finished (measured on Muse: about 7 min in one stage → 2 min 58 s to 3 min 15 s in v1.1 → 2 min 09 s to 2 min 19 s in v1.2). In v1.2 `--vae-tiling` is no longer needed. The composition differs from one stage for the same seed
+  - A character LoRA used to make it about 1.3 times longer (Q3); on WSL2 (512×512) it adds almost nothing, and on Muse (two-stage 832×1216) it went from 200.4 s in v1.1 to 184.7 s in v1.2 (-8%)
 - Converts character LoRAs in sd-scripts format to the sd.cpp format so they can be applied (`tools/convert_lora.py`; see SKILL.md)
-- **Draws the character of one reference picture, without a LoRA** ([SnapRef](https://github.com/ArcAnima/SnapRef) v3, ported to sd.cpp: `-r picture --snapref snapref_v3.safetensors`). From the second image of the same picture on, what was read from it is reused, which takes less time (measured on Muse: 3 min 15 s → 2 min 38 s)
+- **Draws the character of one reference picture, without a LoRA** ([SnapRef](https://github.com/ArcAnima/SnapRef) v3, ported to sd.cpp: `-r picture --snapref snapref_v3.safetensors`). From the second image of the same picture on, what was read from it is reused, which takes less time (measured on Muse: 3 min 45 s → 3 min 11 s at two-stage 832×1216 in v1.2; 3 min 15 s → 2 min 38 s at 512×512 busy in v1.1)
+
+## v1.1 vs v1.2 (two-stage 832×1216, measured on Muse, 2026-12-27)
+
+<img src="docs/images/muse_v11_vs_v12_832x1216.jpg" width="560" alt="v1.1 vs v1.2 832x1216 comparison">
+
+Measured on the same Muse VM host (AMD EPYC 9D25, `libggml-cpu-zen4.so`, published Q4_K_M, 4 + 1 steps, `--cfg-scale 1`, euler/beta, `-t 2`), using each version's standard settings (v1.1 with `--vae-tiling`, v1.2 without `--vae-tiling`):
+
+| Condition (two-stage 832×1216) | v1.1 (`anima-lowmem-5`) | v1.2 (`anima-lowmem-6`) | Speedup |
+|---|---:|---:|---:|
+| t2i (seed 42) | 177.5 s | **139.1 s** | **-22%** |
+| Character LoRA (seed 45) | 200.4 s | **184.7 s** | **-8%** |
+| SnapRef (seed 42, cache hit) | 227.4 s | **190.5 s** | **-16%** |
+
+- VAE decoding dropped from about 24 s to about 14 s in all three cases while cutting peak anonymous memory from 2316 MiB to 477 MiB without `--vae-tiling`.
+- Composition matches across all three cases with no breakdown (small details shift slightly due to `trim_text.patch` and AVX-512 BF16 flash-attention rounding).
+- A SnapRef cache saved under v1.1 with `--vae-tiling` is recreated once when `--vae-tiling` is removed in v1.2 (later runs reuse the new cache and produce byte-identical images).
 
 ## From Q3 to Q4 (measured on WSL2, 2026-12-22)
 
@@ -92,7 +108,7 @@ After installing, the steps are in [skills/anima-cpu/SKILL.md](skills/anima-cpu/
 
 ## Notes for Muse
 
-- **Muse's chat replies slow down while installing and while generating.** Muse's VM has shared CPUs (worth about 1.5 cores), and the agent itself runs on the same VM's CPU and memory. Installing takes a few minutes and each image about 1.5 to 7 minutes; expect the chat to respond sluggishly meanwhile.
+- **Muse's chat replies slow down while installing and while generating.** Muse's VM has shared CPUs (worth about 1.5 cores), and the agent itself runs on the same VM's CPU and memory. Installing takes a few minutes and each image about 1.5 to 3.5 minutes (longer when busy or depending on settings and host CPU); expect the chat to respond sluggishly meanwhile.
 - Generate one image at a time, in the foreground (two at once run out of memory and get killed).
 
 ## Contents (models are not bundled)
@@ -104,7 +120,7 @@ The model files are not part of this repository. install.sh fetches them from th
 | `anima-q4.gguf` | Anima Turbo v1.1 Q4_K_M (about 1.4 GB) | vanes430/Anima-Turbo-V1.1-GGUF |
 | `qwen3-q4.gguf` | Qwen3-0.6B-Base Q4_K_S (about 366 MB, text encoder) | mradermacher/Qwen3-0.6B-Base-GGUF |
 | `vae.safetensors` | qwen_image_vae (243 MB) | Comfy-Org/Qwen-Image |
-| `taew.safetensors` | TAEHV taew2_1 (22 MB, tiny VAE; VAE decode 179 s → 27 s) | madebyollin/taehv (GitHub) |
+| `taew.safetensors` | TAEHV taew2_1 (22 MB, tiny VAE; full VAE 179 s → 27 s initially, ~4 s at 512×512 and ~14 s at 832×1216 in v1.2) | madebyollin/taehv (GitHub) |
 | `snapref_v3.safetensors` | SnapRef v3 adapter (764 MB, only with `--snapref`) | 0ppxnhximxr/snapref-v3 |
 | `bin-lowmem/` | stable-diffusion.cpp `master-1239-786ac39` with SnapRef and the low-memory change, Linux x86_64 CPU build (below) | sepiablue-ai/stable-diffusion.cpp (fork) |
 
@@ -124,7 +140,7 @@ Anima is under the CircleStone Labs Non-Commercial License. The model and its de
 
 ## Status
 
-- **Muse's VM (2026-12-27, v1.2, the published Q4_K_M):** 512×512 (1 min 16 s, peak anonymous memory 205 MiB) and 832×1216 in two stages (2 min 09 s, peak anonymous memory 477 MiB) were checked. A character LoRA and SnapRef were checked with v1.1 (2026-12-23).
+- **Muse's VM (2026-12-27, v1.2, the published Q4_K_M):** fresh install (`install.sh --snapref`), 512×512 (1 min 16 s, peak anonymous memory 205 MiB), and two-stage 832×1216 (t2i 2 min 09 s to 2 min 19 s, peak anonymous memory 477 MiB; character LoRA 3 min 05 s; SnapRef cache hit 3 min 11 s) were checked on AMD EPYC 9D25 (`zen4`). Two-stage 832×1216, character LoRA, and SnapRef were also verified to complete on an Intel Xeon Platinum 8321HC (`cooperlake`) host.
 - **WSL2 (Ubuntu 24.04, v1.2):** 512×512, 832×1216 in two stages, a character LoRA, SnapRef, and offline install were checked with a Q4 of Anima base.
 
 ## Changes
@@ -132,8 +148,9 @@ Anima is under the CircleStone Labs Non-Commercial License. The model and its de
 ### v1.2 (2026-12-27)
 
 - Less memory for decoding (measured on Muse: anonymous memory 624 → 205 MiB at 512×512, 2316 → 477 MiB at 832×1216). The images do not change, and 832×1216 no longer needs `--vae-tiling`
-- Faster decoding via row-parallel sequential `im2col` (measured on Muse: 6.54 → 3.76 s at 512×512, 38.69 → 14.41 s at 832×1216)
-- Faster sampling via trimmed text padding, AVX-512/AVX2 `quantize_row_q8_K`, and AVX-512 BF16 flash attention (measured on Muse: 91.3 → 75.7 s at 512×512, 195.5 → 128.6 s at two-stage 832×1216). Rounding differs, so the details of an image differ from v1.1 for the same seed (`SD_FA_BF16=0` turns off BF16 flash attention)
+- Faster decoding via row-parallel sequential `im2col` (measured on Muse: 6.54 → 3.76 s at 512×512, ~24 s tiled / 38.69 s untiled → ~14 s at 832×1216)
+- Faster sampling via trimmed text padding, AVX-512/AVX2 `quantize_row_q8_K`, and AVX-512 BF16 flash attention (same-host Muse two-stage 832×1216: t2i 177.5 → 139.1 s [-22%], character LoRA 200.4 → 184.7 s [-8%], SnapRef 227.4 → 190.5 s [-16%]; 512×512 91.3 → 75.7 s). Rounding differs, so the details of an image differ from v1.1 for the same seed (`SD_FA_BF16=0` turns off BF16 flash attention)
+- When removing `--vae-tiling`, an existing SnapRef cache is recreated once (later runs reuse the new cache)
 
 ### v1.1 (2026-12-23)
 

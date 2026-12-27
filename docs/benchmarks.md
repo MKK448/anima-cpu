@@ -306,7 +306,7 @@ the padding.
 With 16 of 28 blocks streamed, the image is identical to the bit to the one without streaming; so are the images of SnapRef
 with its reference read, saved and loaded. Two stages (416×608, 4 steps, then 832×1216, 1 step, with the Turbo LoRA; one seed, both at the same time): 220.9 s with 448 px tiles before, 214.4 s now (91.6 + 107.3 → 86.7 + 105.6 s of sampling, decoding 20.5 and 20.6 s), no breakdown or seams. The peak of anonymous memory from the second stage on, about 640 MiB, comes from its sampling and is the same in both.
 
-Not measured: Muse and the published Turbo Q4_K_M.
+Not measured alone at the time: Muse and the published Turbo Q4_K_M (see the next section for Muse with all v1.2 changes).
 
 ## CPU kernel optimizations (`patches/ggml_cpu_opt.patch`, v1.2, 2026-12-27)
 
@@ -334,4 +334,16 @@ Profiling v1.1 on Muse (AMD EPYC 9D25, `libggml-cpu-zen4.so`, `-t 2`, published 
 | Two-stage 832×1216 | v1.2 (`SD_FA_BF16=0`) | 1311 MiB | 58.17 + 73.02 s | 13.86 s | 148.43 s | 481 MiB |
 | Two-stage 832×1216 | v1.2 (`SD_FA_BF16=1`, default) | 1431 MiB | 52.21 + 59.91 s | 14.41 s | 128.57 s | 477 MiB |
 
-In the Muse profiles (`ITIMER_PROF` 5 ms), `im2col` (+ `fp32_to_fp16`) dropped from 3,973 to 609 samples at 832×1216 (6.5× faster) and 1,007 to 181 at 512×512 (5.6× faster); `quantize_row_q8_K` dropped from 2,125 to 892 samples (2.4×) and 1,108 to 401 (2.8×); AVX-512 BF16 flash attention dropped from 9,191 (`SD_FA_BF16=0`) to 4,783 samples (`SD_FA_BF16=1`, 1.92× faster, saving 19.9 s on two-stage 832×1216). Swap I/O was 0 MiB in all runs. The 512×512 output image on Muse was checked and showed no issues.
+In the Muse profiles (`ITIMER_PROF` 5 ms), `im2col` (+ `fp32_to_fp16`) dropped from 3,973 to 609 samples at 832×1216 (6.5× faster) and 1,007 to 181 at 512×512 (5.6× faster); `quantize_row_q8_K` dropped from 2,125 to 892 samples (2.4×) and 1,108 to 401 (2.8×); AVX-512 BF16 flash attention dropped from 9,191 (`SD_FA_BF16=0`) to 4,783 samples (`SD_FA_BF16=1`, 1.92× faster, saving 19.9 s on two-stage 832×1216). Swap I/O was 0 MiB in all runs.
+
+### Muse same-host v1.1 vs v1.2 verification (2026-12-27, AMD EPYC 9D25, `zen4`)
+
+Fresh install of `install.sh --snapref` into an isolated directory succeeded (exit 0; 512×512 4-step post-install check: 91.81 s with 373 MiB free and 24/28 blocks streamed, no breakdown). Same-host comparison at two-stage 832×1216 (4 + 1 steps, CFG 1, euler/beta, `-t 2`, published Q4_K_M; v1.1 with `--vae-tiling`, v1.2 without `--vae-tiling`):
+
+| Condition (two-stage 832×1216) | v1.1 (`lowmem-5`, tiled) | v1.2 (`lowmem-6`, banded) | Speedup |
+|---|---:|---:|---:|
+| t2i (seed 42) | 177.5 s (sampling 149.9 s, decode ~24 s) | 139.1 s (sampling 122.0 s, decode ~14 s) | -22% |
+| Character LoRA (seed 45) | 200.4 s | 184.7 s | -8% |
+| SnapRef (seed 42, cache hit) | 227.4 s | 190.5 s (first run without cache: 225.0 s) | -16% |
+
+All three pairs matched in composition with no breakdown (see `docs/images/muse_v11_vs_v12_832x1216.jpg`); SnapRef cache miss and hit runs produced byte-identical images. Removing `--vae-tiling` changes the reference VAE latent, so a v1.1 tiled SnapRef cache is recreated once under v1.2. On a separate Muse host with Intel Xeon Platinum 8321HC (`libggml-cpu-cooperlake.so`, AVX-512 BF16), two-stage 832×1216 (383.9 s), character LoRA (211.3 s), and SnapRef first/second runs (285.8 s / 221.7 s, byte-identical) all completed cleanly.

@@ -64,8 +64,9 @@ bin-lowmem/sd-cli --diffusion-model anima-q4.gguf --llm qwen3-q4.gguf \
 
   It draws 4 steps at half the width and height and finishes with 1 step at full size, in about 40% of the time on WSL2.
   For another size, give half of it to `-W` / `-H`, both multiples of 16, and stay near or above the pixel count of
-  416×608. The composition differs from a one-stage image of the same seed. On Muse 832×1216 took about
-  2 min 45 s, and 5 min 10 s when the VM was busy (one stage: about 7 minutes). Works with SnapRef (section 4).
+  416×608. The composition differs from a one-stage image of the same seed. On Muse (EPYC / `zen4`), 832×1216 took about
+  2 min 10 s to 2 min 20 s (about 3 min with a character LoRA or cached SnapRef, and up to about 5 min when the VM is
+  busy; one stage took about 7 minutes). Works with SnapRef (section 4).
 - **No `--vae-tiling`.** sd-cli decodes in bands by itself: about 200 MB at 512×512 and 480 MB at 832×1216, with the same
   image as decoding it whole. Tiling is slower.
 - **Memory.** sd-cli reads `MemAvailable` when it starts and, when the model does not fit, streams part of it from the
@@ -112,10 +113,9 @@ character (face, hair, eyes, outfit) and the look of the picture carry over, wit
 
 ## 5. When something is wrong
 
-- `Killed`, or it stops partway: memory ran out. Check that no other sd-cli is running and go back to 512×512. If
-  it stops after `sample completed`, or `free -m` shows under 1 GB `available`, add `--vae-tiling`: decoding
-  512×512 then takes about 0.3 GB instead of 0.7 GB but about twice as long, so leave it out otherwise. For large images
-  use the tile options in section 2 instead.
+- `Killed`, or it stops partway: memory ran out. Check that no other sd-cli is running and go back to 512×512. Banded
+  decoding already keeps decode memory to about 200 MB at 512×512 and 480 MB at 832×1216; if decoding still runs out of
+  memory on a very tight host, lower the band buffer with `SD_TAE_BAND_MB=32` (or add `--vae-tiling` as a last resort).
 - Slower than the times above: the VM is busy. Changing the settings will not help.
 - `libgomp.so.1` is missing: ask the user to run `sudo apt install libgomp1`; do not install it yourself.
 - `SHA256 mismatch`: run install.sh again. If it happens again, report it to the user; never edit the hashes.
