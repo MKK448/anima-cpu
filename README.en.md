@@ -23,11 +23,29 @@ This is an unofficial project, not affiliated with Anima's developer (CircleSton
   | 512×512, SnapRef, first / next image | not measured | 3 min 15 s to 3 min 28 s / 2 min 38 s (busy) |
 
   The v1.2 figures were measured with `anima-lowmem-6` (2026-12-27, EPYC 9D25). See the comparison below and [docs/benchmarks.md](docs/benchmarks.md) for the same-host comparison and details.
+  v1.3 draws the same images in even less time. It was measured under different conditions, so it is not in this table but in [v1.2 vs v1.3](#v12-vs-v13-two-stage-8321216-measured-on-muse-2026-12-29).
   - Large images such as 832×1216 take about 40% of the time in two stages: drawn at half size, then enlarged and finished (measured on Muse: about 7 min in one stage → 2 min 58 s to 3 min 15 s in v1.1 → 2 min 09 s to 2 min 19 s in v1.2). In v1.2 `--vae-tiling` is no longer needed. The composition differs from one stage for the same seed
   - A character LoRA used to make it about 1.3 times longer (Q3); on WSL2 (512×512) it adds almost nothing, and on Muse (two-stage 832×1216) it went from 200.4 s in v1.1 to 184.7 s in v1.2 (-8%)
 - Converts character LoRAs in sd-scripts or ComfyUI format to the sd.cpp format so they can be applied (`tools/convert_lora.py`; see SKILL.md)
 - **Draws the character of one reference picture, without a LoRA** ([SnapRef](https://github.com/ArcAnima/SnapRef) v3, ported to sd.cpp: `-r picture --snapref snapref_v3.safetensors`). From the second image of the same picture on, what was read from it is reused, which takes less time (measured on Muse: 3 min 45 s → 3 min 11 s at two-stage 832×1216 in v1.2; 3 min 15 s → 2 min 38 s at 512×512 busy in v1.1)
-- **A fast engine: the same images, to the last pixel, in less time** (for CPUs with AVX-512 VNNI; at 832×1216, 15 to 24% less on Muse and about 50% less on a Ryzen AI Max+ 395; part of the released sd-cli since v1.3, nothing to set up, see [below](#the-fast-engine-avx-512))
+- **A fast engine: the same images, to the last pixel, in less time** (for CPUs with AVX-512 VNNI; at 832×1216, 23 to 27% less on Muse and about 50% less on a Ryzen AI Max+ 395; part of the released sd-cli since v1.3, nothing to set up, see [below](#the-fast-engine-avx-512))
+
+## v1.2 vs v1.3 (two-stage 832×1216, measured on Muse, 2026-12-29)
+
+<img src="docs/images/muse_v12_vs_v13_832x1216.jpg" width="560" alt="v1.2 vs v1.3 comparison (upper part of the 832x1216 images)">
+
+The picture shows only the upper part of the 832×1216 portrait images, cropped, scaled down and placed side by side.
+
+Measured on the same Muse VM (AMD EPYC 9D25, `libggml-cpu-zen4.so`, published Q4_K_M, 4 + 1 steps, `--cfg-scale 1`, euler/beta, `-t 2`, seed 42) with the released sd-cli of each version:
+
+| Condition (two-stage 832×1216) | v1.2 (`anima-lowmem-6`) | v1.3 (`anima-lowmem-7`) | Change |
+|---|---:|---:|---:|
+| t2i (mean of 2 runs) | 134.4 s | **103.7 s** | **-23%** |
+| Character LoRA | 147.4 s | **108.3 s** | **-27%** |
+| SnapRef (new reference picture) | 176.1 s | **130.5 s** | **-26%** |
+
+- In all three cases the images of v1.2 and v1.3 are the same to the last pixel (compared on the original PNGs written by sd-cli).
+- The character LoRA and SnapRef figures are from one run each. Muse's CPU is shared, so times change from run to run.
 
 ## v1.1 vs v1.2 (two-stage 832×1216, measured on Muse, 2026-12-27)
 
@@ -125,7 +143,7 @@ By [robustonian](https://github.com/robustonian) ([PR #2](https://github.com/sep
 
 It makes drawing and decoding faster on CPUs with AVX-512 VNNI (AMD Zen 4 / Zen 5, Intel Ice Lake, Cascade Lake and later server CPUs, among others). The images are **the same as those of v1.2, to the last pixel**. Other CPUs go on with the original code and draw the same images. How much time it saves depends on the CPU and on how busy it is.
 
-Measured on 2026-12-29, with builds from before the release that have the same patches as v1.3:
+Measured on 2026-12-29, with builds from before the release that have the same patches as v1.3. For the released v1.3 on Muse, see [v1.2 vs v1.3](#v12-vs-v13-two-stage-8321216-measured-on-muse-2026-12-29):
 
 | | v1.2 | Fast engine | Change |
 |---|---:|---:|---:|
@@ -182,7 +200,6 @@ Anima is under the CircleStone Labs Non-Commercial License. The model and its de
 ## Status
 
 - **Muse's VM (2026-12-27, v1.2, the published Q4_K_M):** fresh install (`install.sh --snapref`), 512×512 (1 min 16 s, peak anonymous memory 205 MiB), and two-stage 832×1216 (t2i 2 min 09 s to 2 min 19 s, peak anonymous memory 477 MiB; character LoRA 3 min 05 s; SnapRef cache hit 3 min 11 s) were checked on AMD EPYC 9D25 (`zen4`). Two-stage 832×1216, character LoRA, and SnapRef were also verified to complete on an Intel Xeon Platinum 8321HC (`cooperlake`) host.
-- **Muse's VM (2026-12-29, the fast engine, a build from before the release):** 832×1216 with t2i, a character LoRA and SnapRef: the same images as with v1.2, in 15 to 24% less time.
 - **Muse's VM (2026-12-29, v1.3, AMD EPYC 9D25 / `zen4`):** two-stage 832×1216 with t2i, a character LoRA and SnapRef (a new reference picture): the same images as v1.2 to the last pixel, in 23 to 27% less time.
 - **WSL2 (Ubuntu 24.04, v1.2):** 512×512, 832×1216 in two stages, a character LoRA, SnapRef, and offline install were checked with a Q4 of Anima base.
 - **WSL2 (Ubuntu 24.04, Core i3-12100F, no AVX-512, v1.3):** a new installation into an empty folder, updating from v1.2, and the same images as v1.2 to the last pixel with the published Q4_K_M (512×512, 832×1216 in two stages, a character LoRA, SnapRef) were checked.
@@ -194,7 +211,7 @@ Anima is under the CircleStone Labs Non-Commercial License. The model and its de
 
 The fast engine and the changes to the LoRA converter were contributed by [robustonian](https://github.com/robustonian) ([PR #2](https://github.com/sepiablue-ai/anima-cpu/pull/2)).
 
-- The released sd-cli now has the fast engine: on CPUs with AVX-512 VNNI the same images, to the last pixel, in less time (at 832×1216, 15 to 24% less on Muse and about 50% less on a Ryzen AI Max+ 395)
+- The released sd-cli now has the fast engine: on CPUs with AVX-512 VNNI the same images, to the last pixel, in less time (at 832×1216, 23 to 27% less on Muse and about 50% less on a Ryzen AI Max+ 395)
 - `tools/convert_lora.py` also reads LoRAs in the ComfyUI format. With `--auto` it converts only when needed and finds a file converted earlier by itself. It needs less memory (142 → 17 MB for a 132 MB LoRA)
 - To update, run `git pull` and `install.sh`: only the new sd-cli (`anima-lowmem-7`, about 36 MB) is fetched, and the models stay. A `~/anima/bin-fast/` made with `tools/build_fast.sh` is not used any more and can be deleted
 
