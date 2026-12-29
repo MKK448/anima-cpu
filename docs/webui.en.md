@@ -52,7 +52,7 @@ bash ~/anima-cpu/webui.sh --lan
 |---|---|
 | **LoRA** | Found in `~/anima/loras/`, in `loras/` of this repository and in folders added in the settings; or drop a file on the page. The trigger word is guessed from the tags it was trained with |
 | **Reference** | Draws the character of one picture in another scene (SnapRef) |
-| **Base image** | Redraws a picture, or only the part you paint; outside of it not a pixel changes |
+| **Base image** | Redraws a picture, or only the part you paint |
 | **Refine** | Works out the details of a finished picture at 1.5 times the size |
 | **Comparison table** | Varies one or two settings and shows the results side by side; can be saved as one picture |
 
