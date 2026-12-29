@@ -14,7 +14,7 @@ GPUなしのCPU環境（Muse VMなど、空きメモリ約1.1GB）で Anima の�
 
 - **`install.sh` の glibc 自動判定とネイティブソースビルド対応**: 配布バイナリは glibc 2.38 以降が必須のため、glibc 2.38 未満の環境（Debian 12 など）では自動的に `tools/build_fast.sh` による AVX-512 VNNI + BF16 ネイティブビルドへフォールバックします（`--fast` / `--source` オプションおよび `ANIMA_USER_AGENT` にも対応）。
 - **`tools/build_fast.sh` の自動依存解決と高速化**: `cmake` / `ninja` が未導入でも root 権限なしで `pip3 --user` から自動導入し、既定のビルド対象を `sd-cli` のみに絞ることでビルド時間を短縮しています（`--with-server` / `--clean-cache` オプション対応）。
-- **生成ラッパー `tools/generate.sh` を追加**: `bin-fast/sd-cli` の自動選択、`flock` による多重起動防止、プリセット（`fast` / `quality` / `hires`）、LoRA 自動変換、SnapRef キャッシュ指定を 1 コマンドで実行できます。
+- **生成ラッパー `tools/generate.sh` を追加**: `bin-fast/sd-cli` の自動選択、`flock` による多重起動防止、プリセット（既定 `hq`: `512×768 → 1024×1536`・12+2ステップ・CFG 1・フルVAEタイル重複 `0.25`、ほか速度重視の `fast` / `quality` / `hires`）、`--full-vae` / `--tae` / `--vae-tiling` 切り替え、LoRA 自動変換、SnapRef キャッシュ指定を 1 コマンドで実行できます。
 - **スキル定義 `skills/anima-cpu/SKILL.md` を VM 環境向けに更新**: `$HOME/anima`・本フォークリポジトリ・`tools/generate.sh` を使用する構成に変更済みです。
 
 ### 本 VM での実測（Intel Xeon Platinum 8481C・2コア・Debian 12・`bin-fast`）
@@ -22,6 +22,8 @@ GPUなしのCPU環境（Muse VMなど、空きメモリ約1.1GB）で Anima の�
 | 設定 | 合計時間 | 内訳 |
 |---|---:|---|
 | 512×512・4ステップ（`--preset fast`・t2i） | **36.4秒** | テキスト 2.55秒 / サンプリング 31.43秒（6.52 s/it、ブロック流し読み 0/28）/ デコード 2.26秒 |
+| 832×1216・4+1ステップ（`--preset hires`・t2i・TAE） | **75.6秒** | 1段階目 28.88秒 / 2段階目 35.89秒 / TAEデコード 7.62秒 |
+| 1024×1536・12+2ステップ（既定 `--preset hq`・キャラLoRA・フルVAE） | **9分13秒** | 1段階目 136.59秒 / 2段階目 151.17秒 / フルVAEデコード 264.53秒（タイル重複 0.25） |
 
 ## 何ができるか
 

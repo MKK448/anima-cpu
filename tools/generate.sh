@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Ergonomic CLI wrapper for anima-cpu optimized for Linux x86_64 CPU VMs (including Debian 12 / Sapphire Rapids).
 # Automatically selects bin-fast/sd-cli when available, prevents concurrent sd-cli runs via flock,
-# handles LoRA auto-conversion and SnapRef caching, and supports fast / quality / hires presets.
+# handles LoRA auto-conversion and SnapRef caching, and supports hq (default) / fast / quality / hires presets.
 #
 # usage:
 #   bash tools/generate.sh -p "1girl, solo, ..." -o /path/to/out.png
-#   bash tools/generate.sh -p "..." --preset hires -s 123 -o out.png
+#   bash tools/generate.sh -p "..." --preset fast -s 123 -o out.png
 #   bash tools/generate.sh -p "..." --ref /path/to/char.png --snapref-mode char -o out.png
 #   bash tools/generate.sh -p "..." --lora /path/to/char.safetensors --lora-weight 0.8 -o out.png
 set -euo pipefail
@@ -16,7 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROMPT=""
 NEG_PROMPT=""
 OUTPUT=""
-PRESET="fast"
+PRESET="hq"
 WIDTH=""
 HEIGHT=""
 STEPS=""
@@ -28,7 +28,10 @@ SCHEDULER="beta"
 HIRES=0
 HIRES_W=""
 HIRES_H=""
-HIRES_SIGMAS="0.8,0.0"
+HIRES_SIGMAS=""
+FULL_VAE=""
+VAE_TILING=""
+VAE_TILE_OVERLAP=""
 REF_IMG=""
 SNAPREF_STRENGTH="1.0"
 SNAPREF_MODE=""
@@ -57,6 +60,11 @@ while [ "$#" -gt 0 ]; do
     --hires-width) HIRES_W="$2"; shift 2 ;;
     --hires-height) HIRES_H="$2"; shift 2 ;;
     --hires-sigmas) HIRES_SIGMAS="$2"; shift 2 ;;
+    --full-vae) FULL_VAE=1; shift ;;
+    --tae|--fast-vae) FULL_VAE=0; shift ;;
+    --vae-tiling) VAE_TILING=1; shift ;;
+    --no-vae-tiling) VAE_TILING=0; shift ;;
+    --vae-tile-overlap) VAE_TILE_OVERLAP="$2"; shift 2 ;;
     -r|--ref) REF_IMG="$2"; shift 2 ;;
     --snapref-strength) SNAPREF_STRENGTH="$2"; shift 2 ;;
     --snapref-mode) SNAPREF_MODE="$2"; shift 2 ;;
@@ -74,15 +82,33 @@ done
 
 # Apply preset defaults (explicit flags override preset)
 case "$PRESET" in
+  hq)
+    WIDTH="${WIDTH:-512}"
+    HEIGHT="${HEIGHT:-768}"
+    STEPS="${STEPS:-12}"
+    HIRES=1
+    HIRES_W="${HIRES_W:-1024}"
+    HIRES_H="${HIRES_H:-1536}"
+    HIRES_SIGMAS="${HIRES_SIGMAS:-0.8,0.4,0.0}"
+    FULL_VAE="${FULL_VAE:-1}"
+    VAE_TILING="${VAE_TILING:-$FULL_VAE}"
+    VAE_TILE_OVERLAP="${VAE_TILE_OVERLAP:-0.25}"
+    ;;
   fast)
     WIDTH="${WIDTH:-512}"
     HEIGHT="${HEIGHT:-512}"
     STEPS="${STEPS:-4}"
+    HIRES_SIGMAS="${HIRES_SIGMAS:-0.8,0.0}"
+    FULL_VAE="${FULL_VAE:-0}"
+    VAE_TILING="${VAE_TILING:-0}"
     ;;
   quality)
     WIDTH="${WIDTH:-512}"
     HEIGHT="${HEIGHT:-768}"
     STEPS="${STEPS:-8}"
+    HIRES_SIGMAS="${HIRES_SIGMAS:-0.8,0.0}"
+    FULL_VAE="${FULL_VAE:-0}"
+    VAE_TILING="${VAE_TILING:-0}"
     ;;
   hires)
     WIDTH="${WIDTH:-416}"
@@ -91,8 +117,11 @@ case "$PRESET" in
     HIRES=1
     HIRES_W="${HIRES_W:-832}"
     HIRES_H="${HIRES_H:-1216}"
+    HIRES_SIGMAS="${HIRES_SIGMAS:-0.8,0.0}"
+    FULL_VAE="${FULL_VAE:-0}"
+    VAE_TILING="${VAE_TILING:-0}"
     ;;
-  *) fail "unknown preset '$PRESET' (use fast, quality, or hires)" ;;
+  *) fail "unknown preset '$PRESET' (use hq, fast, quality, or hires)" ;;
 esac
 
 # Pick best engine: prefer bin-fast when present and compatible
@@ -140,7 +169,6 @@ CMD=(
   --diffusion-model anima-q4.gguf
   --llm qwen3-q4.gguf
   --vae vae.safetensors
-  --taesd taew.safetensors
   --lora-model-dir loras
   --mmap
   --attn-type flash
@@ -155,12 +183,23 @@ CMD=(
   -o "$OUTPUT"
 )
 
+if [ "$FULL_VAE" != 1 ]; then
+  CMD+=(--taesd taew.safetensors)
+fi
+
+if [ "$VAE_TILING" = 1 ]; then
+  CMD+=(--vae-tiling)
+  if [ -n "$VAE_TILE_OVERLAP" ]; then
+    CMD+=(--vae-tile-overlap "$VAE_TILE_OVERLAP")
+  fi
+fi
+
 if [ -n "$NEG_PROMPT" ]; then
   CMD+=(-n "$NEG_PROMPT")
 fi
 
 if [ "$HIRES" = 1 ]; then
-  CMD+=(--hires --hires-width "${HIRES_W:-832}" --hires-height "${HIRES_H:-1216}" --hires-sigmas "$HIRES_SIGMAS")
+  CMD+=(--hires --hires-width "${HIRES_W:-1024}" --hires-height "${HIRES_H:-1536}" --hires-sigmas "${HIRES_SIGMAS:-0.8,0.4,0.0}")
 fi
 
 ENV_PREFIX=()
@@ -190,7 +229,9 @@ if command -v flock >/dev/null 2>&1; then
   flock 9
 fi
 
-say "engine: $SD_CLI | size: ${WIDTH}x${HEIGHT} | steps: $STEPS | threads: $THREADS | seed: $SEED"
+VAE_LABEL="taew"
+[ "$FULL_VAE" = 1 ] && VAE_LABEL="full-vae"
+say "engine: $SD_CLI | preset: $PRESET | size: ${WIDTH}x${HEIGHT} | steps: $STEPS | cfg: $CFG_SCALE | vae: $VAE_LABEL | threads: $THREADS | seed: $SEED"
 cd "$DEST"
 if [ "${#ENV_PREFIX[@]}" -gt 0 ]; then
   env "${ENV_PREFIX[@]}" "${CMD[@]}"

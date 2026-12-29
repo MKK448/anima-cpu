@@ -1,8 +1,7 @@
 ---
 name: anima-cpu
-description: Generate Anima illustrations on the CPU alone with stable-diffusion.cpp in this Linux x86_64 VM (Debian 12 glibc 2.36, Intel Xeon Sapphire Rapids AVX-512 VNNI/BF16, 2 vCPU, 7.8 GB RAM). Covers automatic setup and native AVX-512 build, fast/quality/hires image generation via tools/generate.sh, converting and applying character LoRAs (sd-scripts or ComfyUI format), and drawing the character of a reference picture without a LoRA (SnapRef). Use when asked to draw or generate an illustration with Anima, use anima-cpu, draw with a character LoRA, or draw the character in a reference image (Animaで描いて, anima-cpuで生成, このLoRAで描いて, この画像の子を描いて). Not for GPU generation or generic non-Anima image generation unless requested.
+description: Generate Anima illustrations on the CPU alone with stable-diffusion.cpp in this Linux x86_64 VM (Debian 12 glibc 2.36, Intel Xeon Sapphire Rapids AVX-512 VNNI/BF16, 2 vCPU, 7.8 GB RAM). Covers automatic setup and native AVX-512 build, hq (default) / fast / quality / hires image generation via tools/generate.sh, converting and applying character LoRAs (sd-scripts or ComfyUI format), and drawing the character of a reference picture without a LoRA (SnapRef). Use when asked to draw or generate an illustration with Anima, use anima-cpu, draw with a character LoRA, or draw the character in a reference image (Animaで描いて, anima-cpuで生成, このLoRAで描いて, この画像の子を描いて). Not for GPU generation or generic non-Anima image generation unless requested.
 ---
-
 # anima-cpu
 
 Generate Anima illustrations locally on CPU using `stable-diffusion.cpp` (`sd-cli`) optimized for this VM environment (Debian 12 bookworm with glibc 2.36, Intel Xeon Platinum 8481C Sapphire Rapids with AVX-512 VNNI/BF16/VBMI, 2 cores, ~7 GB free RAM).
@@ -53,31 +52,33 @@ Save the output directly into the conversation deliverable output directory (`<w
 REPO="${ANIMA_REPO_DIR:-$HOME/anima-cpu}"
 OUT="<workspace>/artifacts/file_generation/ttl=63d/output/<name>.png"
 
-# Standard 512x512, 4 steps (~36s on this VM)
+# Default hq preset: 512x768 -> 1024x1536, 12+2 steps, CFG 1, full VAE tiled (overlap 0.25) (~9.2 min on this VM)
 BASH_ENV="" bash "$REPO/tools/generate.sh" \
   -p "<english booru/natural prompt>" \
-  --preset fast \
   -s 42 \
   -o "$OUT"
 ```
 
 Presets available in `tools/generate.sh`:
 
-- `--preset fast`: `512x512`, 4 steps (~36 seconds on this VM). Default.
-- `--preset quality`: `512x768`, 8 steps (~90 to 120 seconds).
-- `--preset hires`: two-stage `416x608` (4 steps) + `832x1216` (1 hires step, `--hires-sigmas 0.8,0.0`, ~75 to 95 seconds).
+- `--preset hq` (**default**): two-stage `512x768` (12 steps) + `1024x1536` (2 hires steps, `--hires-sigmas 0.8,0.4,0.0`), `--cfg-scale 1`, full VAE (`vae.safetensors`) with `--vae-tiling --vae-tile-overlap 0.25` (~9.2 minutes on this VM).
+- `--preset fast`: `512x512`, 4 steps, TAE (~36 seconds).
+- `--preset quality`: `512x768`, 8 steps, TAE (~90 to 120 seconds).
+- `--preset hires`: two-stage `416x608` (4 steps) + `832x1216` (1 hires step, `--hires-sigmas 0.8,0.0`), TAE (~75 to 95 seconds).
 
 Useful options:
 
 - `-s <seed>`: change seed (default `42`; use a different integer for a new variation).
 - `-W <width> -H <height> --steps <n>`: custom resolution (multiples of 16, keep pixel count >= 512x512).
+- `--full-vae` / `--tae`: force full VAE (`vae.safetensors`) or fast TAE (`taew.safetensors`).
+- `--vae-tiling` / `--no-vae-tiling` and `--vae-tile-overlap <float>`: control VAE tiling.
 - `-n "<negative prompt>"`: optional negative prompt (note: `--cfg-scale 1` by default ignores negative prompt unless `--cfg-scale` > 1).
 
 After generation succeeds, call `google:show_file` on `$OUT` and never retouch the generated pixels.
 
 ### 3. Character LoRA (Optional)
 
-Pass `--lora /path/to/char.safetensors` (and optionally `--lora-weight 0.6` or `1.0`) directly to `tools/generate.sh`. It automatically converts sd-scripts or ComfyUI LoRAs via `tools/convert_lora.py --auto` into `$ANIMA_HOME/loras/converted/` and injects `<lora:...:weight>` into the prompt if not already present. Include the LoRA's trigger word in `-p`.
+Pass `--lora /path/to/char.safetensors` (and optionally `--lora-weight 0.6` or `0.8`) directly to `tools/generate.sh`. It automatically converts sd-scripts or ComfyUI LoRAs via `tools/convert_lora.py --auto` into `$ANIMA_HOME/loras/converted/` and injects `<lora:...:weight>` into the prompt if not already present. Include the LoRA's trigger word in `-p`.
 
 ### 4. Character from a Reference Image via SnapRef (Optional)
 
@@ -88,7 +89,7 @@ Pass `--lora /path/to/char.safetensors` (and optionally `--lora-weight 0.6` or `
 ```sh
 BASH_ENV="" bash "$REPO/tools/generate.sh" \
   -p "<scene prompt without hair/eye/outfit details>" \
-  --preset fast \
+  --preset hires \
   -r "$HOME/anima/refs/<file>" \
   --snapref-strength 1.0 \
   -o "$OUT"
@@ -102,6 +103,6 @@ BASH_ENV="" bash "$REPO/tools/generate.sh" \
 
 - **Always use `BASH_ENV=""` and absolute script paths**: this VM's `BASH_ENV` runs `cd /working_dir`, which breaks relative `bash ./script.sh` calls.
 - **Run one generation at a time**: `tools/generate.sh` enforces this with `flock`, and never spawn parallel `sd-cli` processes.
-- **Keep `--vae-tiling` off**: banded TAE decoding is built in and uses only ~200 MB at 512x512 (~2.3s decode).
+- **Full VAE vs TAE**: `--preset hq` (default) uses full `vae.safetensors` with `--vae-tiling --vae-tile-overlap 0.25` for crisp lines without TAE blur (~4.4 min decode at 1024x1536). Faster presets (`fast`, `quality`, `hires`) use banded TAE decoding (`--vae-tiling` off) and finish in ~36–95s.
 - **Do not use prebuilt Ubuntu 24.04 binaries on Debian 12**: they fail with `GLIBC_2.38 not found`; `install.sh` handles the native build automatically.
 - **License**: Anima and SnapRef v3 weights are under the CircleStone Labs Non-Commercial License (models/LoRAs non-commercial; generated outputs may be used commercially).
