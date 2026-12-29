@@ -1,6 +1,6 @@
 ---
 name: anima-cpu
-description: Generate Anima illustrations on the CPU alone with stable-diffusion.cpp, on a Linux x86-64 machine without a GPU and with little free memory, such as Muse's VM (about 1.1 GB free). Covers setting it up, generating an image, converting and applying character LoRAs made with sd-scripts, and drawing the character of a reference picture without a LoRA (SnapRef). Use when given this repository, or asked to draw or generate an illustration with Anima, to draw with a given LoRA, or to draw the character in a given picture (Animaで描いて, イラストを生成して, このLoRAで描いて, この画像の子を描いて). Not for working on this repository's own code, or for generating on a GPU.
+description: Generate Anima illustrations on the CPU alone with stable-diffusion.cpp, on a Linux x86-64 machine without a GPU and with little free memory, such as Muse's VM (about 1.1 GB free). Covers setting it up, generating an image, converting and applying character LoRAs (sd-scripts or ComfyUI format), and drawing the character of a reference picture without a LoRA (SnapRef). Use when given this repository, or asked to draw or generate an illustration with Anima, to draw with a given LoRA, or to draw the character in a given picture (Animaで描いて, イラストを生成して, このLoRAで描いて, この画像の子を描いて). Not for working on this repository's own code, or for generating on a GPU.
 ---
 
 # Drawing with anima-cpu
@@ -54,10 +54,6 @@ bin-lowmem/sd-cli --diffusion-model anima-q4.gguf --llm qwen3-q4.gguf \
   while busy, an image with one took 2 min 40 s. Before starting, tell the user the
   range, and that your replies will be slow until it finishes: you run on the same CPU.
 - **Run it in the foreground and wait.** On Muse a process left in the background may stop when you end your turn.
-- **`bin-fast/sd-cli`.** Where it exists and `cmp bin-fast/.sd-tag bin-lowmem/.sd-tag` finds no difference, use it in place of
-  `bin-lowmem/sd-cli`: same options, the same image to the last pixel, in less time (15 to 24% less on Muse). If it says
-  `failed to initialize backend`, go back. Muse has too little memory to build it (`tools/build_fast.sh`); elsewhere, do that
-  only when the user asks for more speed.
 - **Size.** 512×512 with 4 steps by default. For better quality, `-W 512 -H 768 --steps 8`. Never go below the pixel count of 512×512 (`-W 416 -H 640`, for a full body, is just above it).
 - **Large images: two stages.** For anything of about 0.8 megapixels or more, such as 832×1216, do not sample all steps
   at full size. Replace `-W 512 -H 512 --steps 4` with:
