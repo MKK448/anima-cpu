@@ -77,7 +77,8 @@ bin-lowmem/sd-cli --diffusion-model anima-q4.gguf --llm qwen3-q4.gguf \
 
 ## 3. A character LoRA
 
-A LoRA made with sd-scripts (keys `lora_unet_*` / `lora_te_*`, as ComfyUI reads them) must be converted once:
+A LoRA made with sd-scripts (keys `lora_unet_*` / `lora_te_*`) or saved for ComfyUI (keys `diffusion_model.*` with
+`lora_A` / `lora_B`) must be converted once:
 
 ```sh
 python3 /home/hatch/anima-cpu/tools/convert_lora.py <the LoRA>.safetensors /home/hatch/anima/loras/<name>.safetensors
