@@ -80,7 +80,7 @@ GPUなしのCPU環境（Muse VMなど、空きメモリ約1.1GB）で Anima の�
 
 ## インストール
 
-Linux x86_64 用。`curl` と `sha256sum`、zip 展開用に `unzip` か `python3` が必要。
+Linux x86_64 用。`curl` と `sha256sum`、zip 展開用に `unzip` か `python3` が必要。配布版の sd-cli は glibc 2.38 以降（Ubuntu 24.04、Debian 13 など）で動き、Ubuntu 22.04 や Debian 12 では起動しない。
 
 ```sh
 git clone --depth 1 https://github.com/sepiablue-ai/anima-cpu ~/anima-cpu

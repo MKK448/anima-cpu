@@ -80,7 +80,7 @@ From left: the reference picture, with SnapRef, without SnapRef (same prompt and
 
 ## Installation
 
-For Linux x86_64. Requires `curl`, `sha256sum`, and either `unzip` or `python3` to extract the zip.
+For Linux x86_64. Requires `curl`, `sha256sum`, and either `unzip` or `python3` to extract the zip. The released sd-cli runs with glibc 2.38 or later (Ubuntu 24.04, Debian 13 and others); it does not start on Ubuntu 22.04 or Debian 12.
 
 ```sh
 git clone --depth 1 https://github.com/sepiablue-ai/anima-cpu ~/anima-cpu
