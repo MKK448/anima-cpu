@@ -8,6 +8,21 @@ GPUなしのCPU環境（Muse VMなど、空きメモリ約1.1GB）で Anima の�
 
 非公式のプロジェクトで、Anima の開発元（CircleStone Labs）、stable-diffusion.cpp、SnapRef とは関係ありません。
 
+## このフォーク（Debian 12 / Sapphire Rapids VM 最適化版）での変更点
+
+上流の [sepiablue-ai/anima-cpu](https://github.com/sepiablue-ai/anima-cpu) をベースに、Debian 12（glibc 2.36）・Intel Xeon Platinum 8481C（Sapphire Rapids、2コア、AVX-512 VNNI / BF16 / VBMI）・7.8 GB RAM の VM 環境向けに以下を改変・最適化しています。
+
+- **`install.sh` の glibc 自動判定とネイティブソースビルド対応**: 配布バイナリは glibc 2.38 以降が必須のため、glibc 2.38 未満の環境（Debian 12 など）では自動的に `tools/build_fast.sh` による AVX-512 VNNI + BF16 ネイティブビルドへフォールバックします（`--fast` / `--source` オプションおよび `ANIMA_USER_AGENT` にも対応）。
+- **`tools/build_fast.sh` の自動依存解決と高速化**: `cmake` / `ninja` が未導入でも root 権限なしで `pip3 --user` から自動導入し、既定のビルド対象を `sd-cli` のみに絞ることでビルド時間を短縮しています（`--with-server` / `--clean-cache` オプション対応）。
+- **生成ラッパー `tools/generate.sh` を追加**: `bin-fast/sd-cli` の自動選択、`flock` による多重起動防止、プリセット（`fast` / `quality` / `hires`）、LoRA 自動変換、SnapRef キャッシュ指定を 1 コマンドで実行できます。
+- **スキル定義 `skills/anima-cpu/SKILL.md` を VM 環境向けに更新**: `$HOME/anima`・本フォークリポジトリ・`tools/generate.sh` を使用する構成に変更済みです。
+
+### 本 VM での実測（Intel Xeon Platinum 8481C・2コア・Debian 12・`bin-fast`）
+
+| 設定 | 合計時間 | 内訳 |
+|---|---:|---|
+| 512×512・4ステップ（`--preset fast`・t2i） | **36.4秒** | テキスト 2.55秒 / サンプリング 31.43秒（6.52 s/it、ブロック流し読み 0/28）/ デコード 2.26秒 |
+
 ## 何ができるか
 
 - stable-diffusion.cpp（sd-cli）+ 最小構成モデルで、CPUのみでAnimaのイラストを生成

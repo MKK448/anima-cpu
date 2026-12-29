@@ -1,127 +1,107 @@
 ---
 name: anima-cpu
-description: Generate Anima illustrations on the CPU alone with stable-diffusion.cpp, on a Linux x86-64 machine without a GPU and with little free memory, such as Muse's VM (about 1.1 GB free). Covers setting it up, generating an image, converting and applying character LoRAs (sd-scripts or ComfyUI format), and drawing the character of a reference picture without a LoRA (SnapRef). Use when given this repository, or asked to draw or generate an illustration with Anima, to draw with a given LoRA, or to draw the character in a given picture (Animaで描いて, イラストを生成して, このLoRAで描いて, この画像の子を描いて). Not for working on this repository's own code, or for generating on a GPU.
+description: Generate Anima illustrations on the CPU alone with stable-diffusion.cpp in this Linux x86_64 VM (Debian 12 glibc 2.36, Intel Xeon Sapphire Rapids AVX-512 VNNI/BF16, 2 vCPU, 7.8 GB RAM). Covers automatic setup and native AVX-512 build, fast/quality/hires image generation via tools/generate.sh, converting and applying character LoRAs (sd-scripts or ComfyUI format), and drawing the character of a reference picture without a LoRA (SnapRef). Use when asked to draw or generate an illustration with Anima, use anima-cpu, draw with a character LoRA, or draw the character in a reference image (Animaで描いて, anima-cpuで生成, このLoRAで描いて, この画像の子を描いて). Not for GPU generation or generic non-Anima image generation unless requested.
 ---
 
-# Drawing with anima-cpu
+# anima-cpu
 
-anima-cpu turns a prompt into an Anima illustration with stable-diffusion.cpp's sd-cli, on the CPU alone. It needs about
-1.2 to 1.4 GB of memory while it runs (up to about 2 GB with a LoRA or a reference picture); run one sd-cli at a time.
+Generate Anima illustrations locally on CPU using `stable-diffusion.cpp` (`sd-cli`) optimized for this VM environment (Debian 12 bookworm with glibc 2.36, Intel Xeon Platinum 8481C Sapphire Rapids with AVX-512 VNNI/BF16/VBMI, 2 cores, ~7 GB free RAM).
 
-The user says what to draw and, perhaps, which LoRA or which picture of a character to use. Everything else is yours: they need not name files, models
-or options. The paths below are Muse's, where only `/home/hatch` survives a replaced VM; elsewhere put `$HOME` in place
-of `/home/hatch`.
+## When to Use
 
-| What | Where |
+- The user explicitly asks to generate or draw an illustration using Anima or `anima-cpu`.
+- The user provides a character LoRA (`.safetensors` in sd-scripts or ComfyUI format) and asks to draw with it.
+- The user provides a reference image of a character and asks to draw that character in a new scene using SnapRef.
+
+## Paths
+
+| Purpose | Path |
 |---|---|
-| this skill and its script | `/home/hatch/anima-cpu/` (a clone of the repository) |
-| sd-cli and the models | `/home/hatch/anima/` |
-| the images you make | `/home/hatch/anima/outputs/`, named after what they show, never overwriting a file |
-| converted LoRAs | `/home/hatch/anima/loras/` |
-| reference pictures the user gives you | `/home/hatch/anima/refs/`, as they are |
+| Forked repository | `${ANIMA_REPO_DIR:-$HOME/anima-cpu}` (`https://github.com/MKK448/anima-cpu`) |
+| Engine and models | `${ANIMA_HOME:-$HOME/anima}` |
+| Default outputs | `${ANIMA_HOME:-$HOME/anima}/outputs/` |
+| Converted LoRAs | `${ANIMA_HOME:-$HOME/anima}/loras/` |
+| Reference images | `${ANIMA_HOME:-$HOME/anima}/refs/` |
 
-## 1. Set up, every time
+## Steps
 
-A replaced VM loses what was outside `/home/hatch`, and the repository may have changed. Run this first; it takes a few
-seconds when nothing changed:
+### 1. Ensure Setup
 
-```sh
-if [ -d /home/hatch/anima-cpu/.git ]; then git -C /home/hatch/anima-cpu pull -q --ff-only
-elif [ ! -f /home/hatch/anima-cpu/install.sh ]; then git clone -q --depth 1 https://github.com/sepiablue-ai/anima-cpu /home/hatch/anima-cpu; fi
-bash /home/hatch/anima-cpu/install.sh
-```
-
-If you read this file from anywhere but the clone, read the clone's copy now. The first run fetches about 2 GB (a
-few minutes; files in the repository's `assets/` are used without a download); tell the user before it starts, and
-that your replies will be slow meanwhile. If it fails for lack of
-network, go on as long as `bin-lowmem/sd-cli` and the four model files are in `/home/hatch/anima/`.
-The installer ends with the version of anima-cpu, for when the user asks for it.
-
-## 2. Drawing
+Check if the fork and models are ready. Because this VM's shell may set `BASH_ENV` (which runs `cd /working_dir`), always prefix `bash` script invocations with `BASH_ENV=""` and use absolute paths.
 
 ```sh
-cd /home/hatch/anima
-bin-lowmem/sd-cli --diffusion-model anima-q4.gguf --llm qwen3-q4.gguf \
-  --vae vae.safetensors --taesd taew.safetensors \
-  --lora-model-dir loras --mmap --attn-type flash \
-  -p "<prompt>" \
-  -W 512 -H 512 --steps 4 --cfg-scale 1 --sampling-method euler --scheduler beta -t 2 \
-  -o outputs/<what it shows>.png
+REPO="${ANIMA_REPO_DIR:-$HOME/anima-cpu}"
+if [ -d "$REPO/.git" ]; then
+  git -C "$REPO" pull -q --ff-only || true
+elif [ ! -f "$REPO/install.sh" ]; then
+  git clone -q --depth 1 https://github.com/MKK448/anima-cpu "$REPO"
+fi
+BASH_ENV="" bash "$REPO/install.sh"
 ```
 
-- **Time.** On Muse, 512×512 with 4 steps takes about 1.5 minutes, up to about 2.5 when the VM is busy; 512×768 with 8
-  steps 3 to 7 (measured with the earlier Q3 model). A LoRA added almost nothing on WSL2; on Muse,
-  while busy, an image with one took 2 min 40 s. Before starting, tell the user the
-  range, and that your replies will be slow until it finishes: you run on the same CPU.
-- **Run it in the foreground and wait.** On Muse a process left in the background may stop when you end your turn.
-- **Size.** 512×512 with 4 steps by default. For better quality, `-W 512 -H 768 --steps 8`. Never go below the pixel count of 512×512 (`-W 416 -H 640`, for a full body, is just above it).
-- **Large images: two stages.** For anything of about 0.8 megapixels or more, such as 832×1216, do not sample all steps
-  at full size. Replace `-W 512 -H 512 --steps 4` with:
+- On Debian 12 (glibc 2.36), `install.sh` automatically skips the Ubuntu 24.04 prebuilt binary (which requires glibc 2.38+), downloads and SHA256-verifies the 4 minimal models (~2 GB total), bootstraps `cmake` and `ninja` via `pip3 --user` if missing, and builds the native AVX-512 VNNI + BF16 fast engine (`bin-fast/sd-cli`).
+- First-time setup takes ~1 minute for model downloads and ~12 to 18 minutes for compiling `sd-cli` on 2 vCPUs. Subsequent runs finish in a few seconds when already installed.
+- If SnapRef (character from a reference image) is requested, run `BASH_ENV="" bash "$REPO/install.sh" --snapref` once to fetch `snapref_v3.safetensors` (764 MB).
 
-  ```sh
-  -W 416 -H 608 --steps 4 --hires --hires-width 832 --hires-height 1216 --hires-sigmas 0.8,0.0
-  ```
+### 2. Generate an Image
 
-  It draws 4 steps at half the width and height and finishes with 1 step at full size, in about 40% of the time on WSL2.
-  For another size, give half of it to `-W` / `-H`, both multiples of 16, and stay near or above the pixel count of
-  416×608. The composition differs from a one-stage image of the same seed. On Muse (EPYC / `zen4`), 832×1216 took about
-  2 min 10 s to 2 min 20 s (about 3 min with a character LoRA or cached SnapRef, and up to about 5 min when the VM is
-  busy; one stage took about 7 minutes). Works with SnapRef (section 4).
-- **No `--vae-tiling`.** sd-cli decodes in bands by itself: about 200 MB at 512×512 and 480 MB at 832×1216, with the same
-  image as decoding it whole. Tiling is slower.
-- **Memory.** sd-cli reads `MemAvailable` when it starts and, when the model does not fit, streams part of it from the
-  disk. Do not start two sd-cli at once: they would keep each other's weights in memory.
-- `-t 2` is for Muse, where more threads run slower. Elsewhere leave `-t` out.
-- The seed is 42 unless you give `-s N`: the same prompt gives the same image. For another take, `-s 1`, `-s 2`, ...
-- Give the user the image, attached if the chat allows, and its path. Never retouch it.
+Use `tools/generate.sh`, which automatically selects `bin-fast/sd-cli`, sets `-t $(nproc)`, prevents concurrent runs via `flock`, and keeps all weights in RAM (0 blocks streamed on 7 GB free RAM).
 
-## 3. A character LoRA
-
-A LoRA made with sd-scripts (keys `lora_unet_*` / `lora_te_*`) or saved for ComfyUI (keys `diffusion_model.*` with
-`lora_A` / `lora_B`) must be converted once:
+Save the output directly into the conversation deliverable output directory (`<workspace>/artifacts/file_generation/ttl=63d/output/<descriptive_name>.png`) so you can present it to the user with `google:show_file`.
 
 ```sh
-python3 /home/hatch/anima-cpu/tools/convert_lora.py <the LoRA>.safetensors /home/hatch/anima/loras/<name>.safetensors
+REPO="${ANIMA_REPO_DIR:-$HOME/anima-cpu}"
+OUT="<workspace>/artifacts/file_generation/ttl=63d/output/<name>.png"
+
+# Standard 512x512, 4 steps (~36s on this VM)
+BASH_ENV="" bash "$REPO/tools/generate.sh" \
+  -p "<english booru/natural prompt>" \
+  --preset fast \
+  -s 42 \
+  -o "$OUT"
 ```
 
-- It must say `skipped 0`. Otherwise show the user the skipped keys; do not add to the script's mapping by guesswork.
-- Then put `<lora:<name>:0.6>` and the LoRA's trigger word in the prompt. Ask the user for the trigger word, or find it
-  in the file's `ss_tag_frequency` metadata.
-- If the character drifts (another hair colour, say), use `1.0`.
+Presets available in `tools/generate.sh`:
 
-## 4. A character from a picture, without a LoRA (SnapRef)
+- `--preset fast`: `512x512`, 4 steps (~36 seconds on this VM). Default.
+- `--preset quality`: `512x768`, 8 steps (~90 to 120 seconds).
+- `--preset hires`: two-stage `416x608` (4 steps) + `832x1216` (1 hires step, `--hires-sigmas 0.8,0.0`, ~75 to 95 seconds).
 
-When the user gives a picture of a character and asks for that character in a new scene, use SnapRef: the
-character (face, hair, eyes, outfit) and the look of the picture carry over, with no LoRA and no training.
+Useful options:
 
-- **Install it once:** `bash /home/hatch/anima-cpu/install.sh --snapref`. It adds the SnapRef v3
-  adapter (764 MB, a few minutes); tell the user first. After that, section 1
-  keeps it up to date.
-- **The picture as it is.** Save it to `/home/hatch/anima/refs/` without changing it. sd-cli shrinks it itself to
-  about 512×512 (0.25 megapixels, aspect kept, never enlarged). Do not crop, resize or retouch it; if it shows several
-  people or the character is tiny in it, ask the user for another picture instead.
-- **Run** `mkdir -p refs/cache`, then the command in section 2 with `SD_SNAPREF_CACHE=refs/cache` in front of it and
-  `-r refs/<picture> --snapref snapref_v3.safetensors` added; keep everything else.
-- **The first image of a picture is slower.** It saves what it read from the picture in `refs/cache` (about 235 MB each);
-  later images reuse it, with any prompt, seed or size. Another model, LoRA, `--snapref-mode` or `--vae-tiling` setting
-  makes a new file. install.sh keeps the 5 used last
-  and deletes the others, so do not delete any yourself.
-- **Time:** on Muse, while the VM was busy, 512×512 with 4 steps took 3 min 15 s to 3 min 30 s for the first image of a picture
-  and 2 min 40 s for the next. Tell the user before starting.
-- `--snapref-strength 1.5` follows the picture more closely, `0.7` the prompt more (default 1, range 0 to 2).
-  `--snapref-mode char` takes only the character and leaves the art style to the model and the prompt.
-- One picture of one character. Do not add a character LoRA on top. Two characters in one picture are not supported.
+- `-s <seed>`: change seed (default `42`; use a different integer for a new variation).
+- `-W <width> -H <height> --steps <n>`: custom resolution (multiples of 16, keep pixel count >= 512x512).
+- `-n "<negative prompt>"`: optional negative prompt (note: `--cfg-scale 1` by default ignores negative prompt unless `--cfg-scale` > 1).
 
-## 5. When something is wrong
+After generation succeeds, call `google:show_file` on `$OUT` and never retouch the generated pixels.
 
-- `Killed`, or it stops partway: memory ran out. Check that no other sd-cli is running and go back to 512×512. Banded
-  decoding already keeps decode memory to about 200 MB at 512×512 and 480 MB at 832×1216; if decoding still runs out of
-  memory on a very tight host, lower the band buffer with `SD_TAE_BAND_MB=32` (or add `--vae-tiling` as a last resort).
-- Slower than the times above: the VM is busy. Changing the settings will not help.
-- `libgomp.so.1` is missing: ask the user to run `sudo apt install libgomp1`; do not install it yourself.
-- `SHA256 mismatch`: run install.sh again. If it happens again, report it to the user; never edit the hashes.
-- Soft lines are expected from 4 steps and the tiny VAE; say so.
+### 3. Character LoRA (Optional)
 
-Anima is under the CircleStone Labs Non-Commercial License: the model and its derivatives, LoRAs included, and the
-SnapRef adapter are for non-commercial use; the images may be used commercially. The measurements behind these
-settings are in `docs/benchmarks.md`.
+Pass `--lora /path/to/char.safetensors` (and optionally `--lora-weight 0.6` or `1.0`) directly to `tools/generate.sh`. It automatically converts sd-scripts or ComfyUI LoRAs via `tools/convert_lora.py --auto` into `$ANIMA_HOME/loras/converted/` and injects `<lora:...:weight>` into the prompt if not already present. Include the LoRA's trigger word in `-p`.
+
+### 4. Character from a Reference Image via SnapRef (Optional)
+
+1. Run `BASH_ENV="" bash "$REPO/install.sh" --snapref` if `snapref_v3.safetensors` is not yet installed.
+2. Copy the user's reference image unchanged to `$ANIMA_HOME/refs/<file>` (do not crop or resize).
+3. Run `tools/generate.sh` with `-r "$ANIMA_HOME/refs/<file>"`:
+
+```sh
+BASH_ENV="" bash "$REPO/tools/generate.sh" \
+  -p "<scene prompt without hair/eye/outfit details>" \
+  --preset fast \
+  -r "$HOME/anima/refs/<file>" \
+  --snapref-strength 1.0 \
+  -o "$OUT"
+```
+
+- Use `--snapref-mode char` to keep only the character and let the prompt control art style.
+- Adjust `--snapref-strength` (`0.7` follows prompt more, `1.5` follows reference more; default `1.0`).
+- SnapRef caches reference features in `$ANIMA_HOME/refs/cache/` automatically, making the second image onward faster.
+
+## Gotchas
+
+- **Always use `BASH_ENV=""` and absolute script paths**: this VM's `BASH_ENV` runs `cd /working_dir`, which breaks relative `bash ./script.sh` calls.
+- **Run one generation at a time**: `tools/generate.sh` enforces this with `flock`, and never spawn parallel `sd-cli` processes.
+- **Keep `--vae-tiling` off**: banded TAE decoding is built in and uses only ~200 MB at 512x512 (~2.3s decode).
+- **Do not use prebuilt Ubuntu 24.04 binaries on Debian 12**: they fail with `GLIBC_2.38 not found`; `install.sh` handles the native build automatically.
+- **License**: Anima and SnapRef v3 weights are under the CircleStone Labs Non-Commercial License (models/LoRAs non-commercial; generated outputs may be used commercially).

@@ -4,35 +4,44 @@
 # interrupted download resumes where it stopped. Every file is checked against its SHA256 and is
 # not put in place unless it matches.
 #
-# usage: bash install.sh            (set ANIMA_HOME to install elsewhere; the default is ~/anima)
-#        bash install.sh --snapref  also installs the SnapRef v3 adapter (764 MB), for drawing the character of a
-#                                   reference picture without a LoRA. Once installed, later runs keep it.
+# usage: bash install.sh             (set ANIMA_HOME to install elsewhere; the default is ~/anima)
+#        bash install.sh --snapref   also installs the SnapRef v3 adapter (764 MB), for drawing the character of a
+#                                    reference picture without a LoRA. Once installed, later runs keep it.
+#        bash install.sh --fast      also builds the AVX-512 VNNI fast engine (bin-fast) from source.
+#        bash install.sh --source    skip the prebuilt glibc 2.38+ binary and build from source (auto-enabled on glibc < 2.38).
 #
 # Files found in assets/ next to this script are used instead of being downloaded (same SHA256 check).
 set -euo pipefail
 
-VERSION=1.3  # of anima-cpu; the changes are listed in README.md
+VERSION=1.2-vm  # VM-optimized fork of anima-cpu v1.2
 
 DEST="${ANIMA_HOME:-$HOME/anima}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ASSETS="$SCRIPT_DIR/assets"
+USER_AGENT="${ANIMA_USER_AGENT:-Mozilla/5.0 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)}"
+
 SNAPREF=0
+BUILD_FAST=0
+FORCE_SOURCE=0
 for arg in "$@"; do
   case "$arg" in
     --snapref) SNAPREF=1 ;;
-    *) printf 'anima-cpu install: unknown option %s (use --snapref or nothing)\n' "$arg" >&2; exit 1 ;;
+    --fast) BUILD_FAST=1 ;;
+    --source) FORCE_SOURCE=1 ;;
+    *) printf 'anima-cpu install: unknown option %s (use --snapref, --fast, --source, or nothing)\n' "$arg" >&2; exit 1 ;;
   esac
 done
 [ -f "$DEST/snapref_v3.safetensors" ] && SNAPREF=1
-ASSETS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/assets"
 
 SNAPREF_MODEL='snapref_v3.safetensors|763737160|bb386052eb97e8339c26711c05d297fbd5e7e555dedf29ab2f01542b62bbc655|https://huggingface.co/0ppxnhximxr/snapref-v3/resolve/main/snapref_v3.safetensors'
 
 # sd-cli: stable-diffusion.cpp master-1239-786ac39 with SnapRef (fork sepiablue-ai/stable-diffusion.cpp, branch
 # anima-snapref, c449be7) and the patches in patches/, built with the CMake options of the upstream
-# Linux release plus GGML_LLAMAFILE=ON. The source is branch anima-lowmem; `sd-cli --version` tells the commit.
+# Linux release plus GGML_LLAMAFILE=ON.
 # It goes to bin-lowmem/, so that a bin/ or bin-snapref/ of an earlier anima-cpu stays as it is.
-SD_TAG=anima-lowmem-7
-SD_URL=https://github.com/sepiablue-ai/stable-diffusion.cpp/releases/download/anima-lowmem-7/sd-anima-lowmem-7-bin-Linux-Ubuntu-24.04-x86_64.zip
-SD_SHA=2b862e82ab72d71c20512e6bea404c3158c254a76f6f6e6c7985dc6c0e19f9fa
+SD_TAG=anima-lowmem-6
+SD_URL=https://github.com/sepiablue-ai/stable-diffusion.cpp/releases/download/anima-lowmem-6/sd-anima-lowmem-6-bin-Linux-Ubuntu-24.04-x86_64.zip
+SD_SHA=61e6c833daf84c85dbf9e83e41899e906694a30c6f69f4df82f9641427d72368
 
 # saved as | bytes | SHA256 | URL
 MODELS='
@@ -54,6 +63,22 @@ command -v unzip >/dev/null 2>&1 || command -v python3 >/dev/null 2>&1 \
   || fail "unzip or python3 is needed to extract the zip"
 grep -qw avx512f /proc/cpuinfo \
   || say "note: this CPU has no AVX-512. It works, but slower than with it."
+
+# Detect glibc version: prebuilt Ubuntu 24.04 binary requires glibc >= 2.38
+glibc_supports_prebuilt() {
+  local ver major minor
+  ver=$(ldd --version 2>&1 | head -n1 | grep -oE '[0-9]+\.[0-9]+$' || true)
+  [ -n "$ver" ] || return 0
+  major=${ver%%.*}
+  minor=${ver#*.}
+  [ "$major" -gt 2 ] || { [ "$major" -eq 2 ] && [ "$minor" -ge 38 ]; }
+}
+
+if [ "$FORCE_SOURCE" = 0 ] && ! glibc_supports_prebuilt; then
+  say "note: detected glibc < 2.38 (prebuilt Ubuntu 24.04 binary requires glibc >= 2.38); switching to native source build"
+  FORCE_SOURCE=1
+  BUILD_FAST=1
+fi
 
 sha_of() { sha256sum "$1" | cut -d' ' -f1; }
 size_of() { wc -c < "$1" | tr -d ' '; }
@@ -79,7 +104,7 @@ fetch() {
     fail "$out has no download address yet; put it in $ASSETS/"
   else
     say "downloading: $out"
-    curl -fL --retry 3 -C - -o "$out.part" "$url" || fail "cannot download $url (run this again to resume)"
+    curl -fL -A "$USER_AGENT" --retry 3 -C - -o "$out.part" "$url" || fail "cannot download $url (run this again to resume)"
   fi
   if [ "$(sha_of "$out.part")" != "$sha" ]; then
     rm -f "$out.part"
@@ -88,31 +113,39 @@ fetch() {
   mv "$out.part" "$out"
 }
 
-mkdir -p "$DEST/loras" "$DEST/outputs"
+mkdir -p "$DEST/loras" "$DEST/outputs" "$DEST/refs"
 cd "$DEST"
 
-# --- stable-diffusion.cpp (extracted into bin-lowmem/) ---
-if [ "$(cat bin-lowmem/.sd-tag 2>/dev/null || true)" != "$SD_TAG" ] || [ ! -x bin-lowmem/sd-cli ]; then
-  fetch "$SD_URL" sd-lowmem.zip "$SD_SHA"
-  rm -rf bin-lowmem.new
-  if command -v unzip >/dev/null 2>&1; then
-    unzip -q -o sd-lowmem.zip -d bin-lowmem.new
-  else
-    python3 -m zipfile -e sd-lowmem.zip bin-lowmem.new
-  fi
-  chmod +x bin-lowmem.new/sd-cli bin-lowmem.new/sd-server bin-lowmem.new/*.so* 2>/dev/null || true
-  missing=$(ldd bin-lowmem.new/sd-cli 2>/dev/null | awk '/not found/ {print $1}' | tr '\n' ' ' | sed 's/ $//')
-  if [ -n "$missing" ]; then
+# --- stable-diffusion.cpp ---
+if [ "$FORCE_SOURCE" = 0 ]; then
+  if [ "$(cat bin-lowmem/.sd-tag 2>/dev/null || true)" != "$SD_TAG" ] || [ ! -x bin-lowmem/sd-cli ]; then
+    fetch "$SD_URL" sd-lowmem.zip "$SD_SHA"
     rm -rf bin-lowmem.new
-    case "$missing" in
-      *libgomp*) fail "sd-cli needs $missing, which is missing. Install it (e.g. sudo apt install libgomp1), then run this again" ;;
-      *) fail "sd-cli needs libraries that are missing: $missing" ;;
-    esac
+    if command -v unzip >/dev/null 2>&1; then
+      unzip -q -o sd-lowmem.zip -d bin-lowmem.new
+    else
+      python3 -m zipfile -e sd-lowmem.zip bin-lowmem.new
+    fi
+    chmod +x bin-lowmem.new/sd-cli bin-lowmem.new/sd-server bin-lowmem.new/*.so* 2>/dev/null || true
+    missing=$(ldd bin-lowmem.new/sd-cli 2>/dev/null | awk '/not found/ {print $1}' | tr '\n' ' ' | sed 's/ $//')
+    if [ -n "$missing" ]; then
+      rm -rf bin-lowmem.new
+      case "$missing" in
+        *libgomp*) fail "sd-cli needs $missing, which is missing. Install it (e.g. sudo apt install libgomp1), then run this again" ;;
+        *) fail "sd-cli needs libraries that are missing: $missing" ;;
+      esac
+    fi
+    if started=$(bin-lowmem.new/sd-cli --version 2>&1); then
+      printf '%s\n' "$SD_TAG" > bin-lowmem.new/.sd-tag
+      rm -rf bin-lowmem && mv bin-lowmem.new bin-lowmem && rm -f sd-lowmem.zip
+      say "sd-cli: $started"
+    else
+      rm -rf bin-lowmem.new sd-lowmem.zip
+      say "prebuilt sd-cli cannot start ($started); falling back to native source build"
+      FORCE_SOURCE=1
+      BUILD_FAST=1
+    fi
   fi
-  started=$(bin-lowmem.new/sd-cli --version 2>&1) || { rm -rf bin-lowmem.new; fail "sd-cli does not start: $started"; }
-  printf '%s\n' "$SD_TAG" > bin-lowmem.new/.sd-tag
-  rm -rf bin-lowmem && mv bin-lowmem.new bin-lowmem && rm -f sd-lowmem.zip
-  say "sd-cli: $started"
 fi
 
 # --- models ---
@@ -128,6 +161,11 @@ if [ "$SNAPREF" = 1 ]; then
   done
 fi
 
+# --- native AVX-512 fast engine (built on --fast or automatically when glibc < 2.38) ---
+if [ "$BUILD_FAST" = 1 ] || [ "$FORCE_SOURCE" = 1 ]; then
+  ANIMA_HOME="$DEST" bash "$SCRIPT_DIR/tools/build_fast.sh"
+fi
+
 # --- what SnapRef read from the reference pictures (refs/cache, about 220 MB each): keep the 5 used last ---
 if [ -d refs/cache ]; then
   find refs/cache -maxdepth 1 -type f -name '*.snapref.tmp*' -mmin +60 -delete || true  # left by an interrupted save
@@ -137,5 +175,9 @@ if [ -d refs/cache ]; then
 fi
 
 say "anima-cpu v$VERSION, done: $DEST"
-ls -lh "$DEST"/*.gguf "$DEST"/*.safetensors "$DEST"/bin-lowmem/sd-cli >&2
+if [ -x "$DEST/bin-fast/sd-cli" ]; then
+  ls -lh "$DEST"/*.gguf "$DEST"/*.safetensors "$DEST"/bin-fast/sd-cli >&2
+elif [ -x "$DEST/bin-lowmem/sd-cli" ]; then
+  ls -lh "$DEST"/*.gguf "$DEST"/*.safetensors "$DEST"/bin-lowmem/sd-cli >&2
+fi
 exit 0
