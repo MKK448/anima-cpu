@@ -2,7 +2,7 @@
 
 日本語 | [English](README.en.md)
 
-**バージョン: v1.3**（[変更履歴](#変更履歴)。モデルの Anima Turbo v1.1 とは別の番号）
+**バージョン: v1.4**（[変更履歴](#変更履歴)。モデルの Anima Turbo v1.1 とは別の番号）
 
 GPUなしのCPU環境（Muse VMなど、空きメモリ約1.1GB）で Anima のイラストを生成するための手順とスクリプトです。
 
@@ -122,7 +122,7 @@ git -C ~/anima-cpu pull
 bash ~/anima-cpu/install.sh
 ```
 
-- 新しくなったものだけを取り直す。v1.2 から v1.3 では sd-cli（約36MB）だけで、モデル・LoRA・描いた絵はそのまま残る。
+- 新しくなったものだけを取り直す。v1.2 から v1.3 では sd-cli（約36MB）だけで、モデル・LoRA・描いた絵はそのまま残る。v1.3 から v1.4 では、取り直すものはない。
 - エージェントのスキルとして使う場合は、描く前に毎回この2つを実行する手順になっているので、自動で更新される。
 
 ### install.sh がすること
@@ -172,7 +172,7 @@ Ryzen での専有メモリの最大は、512×512 で 219 → 172 MB、832×121
 bash ~/anima-cpu/webui.sh
 ```
 
-ブラウザで `http://127.0.0.1:7860/` が開く。Python の標準ライブラリだけで動くので、`install.sh` のあとに入れるものはない。パソコンで使うためのもので、Muse の VM では試していない。
+ブラウザで `http://127.0.0.1:7860/` が開く。Python の標準ライブラリだけで動くので、`install.sh` のあとに入れるものはない。パソコンで使うためのもので、Muse の VM では、起動することだけを確かめた。
 
 - 日本語で打つと英語のタグが出る入力欄、途中経過の表示、待ち列、LoRA・参照画像・下絵・部分修正・高精細化・比較表
 - 描いた絵の検索・絞り込み・比較（`sd-cli` や ComfyUI で描いた絵も）。1万枚でも検索は数ミリ秒
@@ -222,13 +222,17 @@ Animaは CircleStone Labs Non-Commercial License。モデルと派生物（LoRA�
 - **Muse の VM（2026-12-29、v1.3、AMD EPYC 9D25 / `zen4`）:** 832×1216 二段階生成の t2i・キャラLoRA・SnapRef（新しい参照画像）で、v1.2 と全画素一致、時間は 23〜27% 短縮を確認済み。
 - **WSL2（Ubuntu 24.04、v1.2）:** 512×512、832×1216 二段階生成、キャラLoRA、SnapRef、オフライン導入を Anima base の Q4 で確認済み。
 - **WSL2（Ubuntu 24.04、Core i3-12100F、AVX-512 なし、v1.3）:** 空のフォルダへの新規導入と、v1.2 からの更新、公開版の Q4_K_M で v1.2 と全画素一致（512×512、832×1216 二段階生成、キャラLoRA、SnapRef）を確認済み。
+- **WSL2（Ubuntu 24.04、Core i3-12100F、WebUI、2026-12-30）:** Windows のブラウザから開いて描き、`sd-cli` と全画素一致（512×512、832×1216 二段階生成、キャラLoRA、SnapRef）を確認済み。
 - **AMD Ryzen AI Max+ 395（Ubuntu 24.04、2026-12-29）:** 高速エンジンと、v1.3 での WebUI を robustonian さんが確認済み。
 
 ## 変更履歴
 
-### 未リリース
+### v1.4（2026-12-30）
 
-- WebUI を追加（`webui.sh`、[docs/webui.md](docs/webui.md)）
+WebUI は、[robustonian さん](https://github.com/robustonian)の貢献（[PR #3](https://github.com/sepiablue-ai/anima-cpu/pull/3)）。
+
+- ブラウザで描いて、見て、探せる WebUI を追加（`webui.sh`、[docs/webui.md](docs/webui.md)）。使わなければ、これまでと同じように動く
+- sd-cli とモデルは v1.3 と同じ
 
 ### v1.3（2026-12-29）
 

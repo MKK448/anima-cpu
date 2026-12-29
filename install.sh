@@ -11,7 +11,7 @@
 # Files found in assets/ next to this script are used instead of being downloaded (same SHA256 check).
 set -euo pipefail
 
-VERSION=1.3  # of anima-cpu; the changes are listed in README.md
+VERSION=1.4  # of anima-cpu; the changes are listed in README.md
 
 DEST="${ANIMA_HOME:-$HOME/anima}"
 SNAPREF=0

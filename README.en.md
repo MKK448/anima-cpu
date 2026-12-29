@@ -2,7 +2,7 @@
 
 [日本語](README.md) | English
 
-**Version: v1.3** ([changes](#changes); not related to the number of the model, Anima Turbo v1.1)
+**Version: v1.4** ([changes](#changes); not related to the number of the model, Anima Turbo v1.1)
 
 Steps and scripts for generating Anima illustrations on a CPU-only machine without a GPU (such as a Muse VM with about 1.1 GB of free memory).
 
@@ -122,7 +122,7 @@ git -C ~/anima-cpu pull
 bash ~/anima-cpu/install.sh
 ```
 
-- Only what has changed is downloaded. From v1.2 to v1.3 that is sd-cli (about 36 MB); the models, LoRAs and your images stay as they are.
+- Only what has changed is downloaded. From v1.2 to v1.3 that is sd-cli (about 36 MB); the models, LoRAs and your images stay as they are. From v1.3 to v1.4 nothing is downloaded again.
 - When an agent uses this as a skill, updates are automatic: the skill has it run both commands every time before drawing.
 
 ### What install.sh does
@@ -172,7 +172,7 @@ On the Ryzen, the peak anonymous memory went from 219 to 172 MB at 512×512, fro
 bash ~/anima-cpu/webui.sh
 ```
 
-The browser opens `http://127.0.0.1:7860/`. It runs on Python's standard library alone, so there is nothing to install after `install.sh`. It is meant for desktop computers and has not been tried on Muse's VM.
+The browser opens `http://127.0.0.1:7860/`. It runs on Python's standard library alone, so there is nothing to install after `install.sh`. It is meant for desktop computers; on Muse's VM, only starting it was checked.
 
 - A prompt field with suggestions, live previews, a queue, LoRAs, reference pictures, redrawing of whole pictures or painted parts, refining, comparison tables
 - Searching, filtering and comparing what you drew (also with `sd-cli` or ComfyUI); a search takes a few milliseconds even among 10,000 pictures
@@ -222,13 +222,17 @@ Anima is under the CircleStone Labs Non-Commercial License. The model and its de
 - **Muse's VM (2026-12-29, v1.3, AMD EPYC 9D25 / `zen4`):** two-stage 832×1216 with t2i, a character LoRA and SnapRef (a new reference picture): the same images as v1.2 to the last pixel, in 23 to 27% less time.
 - **WSL2 (Ubuntu 24.04, v1.2):** 512×512, 832×1216 in two stages, a character LoRA, SnapRef, and offline install were checked with a Q4 of Anima base.
 - **WSL2 (Ubuntu 24.04, Core i3-12100F, no AVX-512, v1.3):** a new installation into an empty folder, updating from v1.2, and the same images as v1.2 to the last pixel with the published Q4_K_M (512×512, 832×1216 in two stages, a character LoRA, SnapRef) were checked.
+- **WSL2 (Ubuntu 24.04, Core i3-12100F, WebUI, 2026-12-30):** opened in the browser of Windows; the images are the same as those of `sd-cli` to the last pixel (512×512, 832×1216 in two stages, a character LoRA, SnapRef).
 - **AMD Ryzen AI Max+ 395 (Ubuntu 24.04, 2026-12-29):** the fast engine, and the WebUI with v1.3, were checked by robustonian.
 
 ## Changes
 
-### Unreleased
+### v1.4 (2026-12-30)
 
-- Added a WebUI (`webui.sh`, [docs/webui.en.md](docs/webui.en.md))
+The WebUI was contributed by [robustonian](https://github.com/robustonian) ([PR #3](https://github.com/sepiablue-ai/anima-cpu/pull/3)).
+
+- Added a WebUI to draw, browse and search in the browser (`webui.sh`, [docs/webui.en.md](docs/webui.en.md)). Without it, everything works as before
+- sd-cli and the models are the same as in v1.3
 
 ### v1.3 (2026-12-29)
 

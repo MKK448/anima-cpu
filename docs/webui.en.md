@@ -2,7 +2,7 @@
 
 [日本語](webui.md) | English
 
-A page for drawing, looking and searching in the browser. It runs on Python's standard library alone, so there is nothing to install after `install.sh` (no `pip`, no `npm`). It is meant for desktop computers and has not been tried on Muse's VM.
+A page for drawing, looking and searching in the browser. It runs on Python's standard library alone, so there is nothing to install after `install.sh` (no `pip`, no `npm`). It is meant for desktop computers; on Muse's VM, only starting it was checked.
 
 <img src="images/webui.jpg" width="860" alt="The WebUI">
 
@@ -15,7 +15,7 @@ bash ~/anima-cpu/webui.sh
 
 The browser opens `http://127.0.0.1:7860/`. You need Python 3.9 or later and a recent browser (Chrome, Edge, Safari or Firefox).
 
-- In WSL2, open `http://localhost:7860/` in the browser of Windows (not tried yet).
+- In WSL2, open `http://localhost:7860/` in the browser of Windows.
 - After updating with `git pull` and `install.sh`, start the WebUI again.
 
 | Option | Meaning |

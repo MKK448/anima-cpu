@@ -2,7 +2,7 @@
 
 日本語 | [English](webui.en.md)
 
-ブラウザで描いて、見て、探すための画面です。Python の標準ライブラリだけで動くので、`install.sh` のあとに入れるものはありません（`pip` も `npm` も不要）。パソコンで使うためのもので、Muse の VM では試していません。
+ブラウザで描いて、見て、探すための画面です。Python の標準ライブラリだけで動くので、`install.sh` のあとに入れるものはありません（`pip` も `npm` も不要）。パソコンで使うためのもので、Muse の VM では、起動することだけを確かめました。
 
 <img src="images/webui.jpg" width="860" alt="WebUI の画面">
 
@@ -15,7 +15,7 @@ bash ~/anima-cpu/webui.sh
 
 ブラウザで `http://127.0.0.1:7860/` が開きます。必要なのは Python 3.9 以降と、新しめのブラウザ（Chrome・Edge・Safari・Firefox）です。
 
-- WSL2 では、Windows のブラウザで `http://localhost:7860/` を開きます（WSL2 では、まだ試していません）。
+- WSL2 では、Windows のブラウザで `http://localhost:7860/` を開きます。
 - `git pull` と `install.sh` で更新したあとは、WebUI を起動し直してください。
 
 | オプション | 意味 |
