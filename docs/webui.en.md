@@ -1,6 +1,6 @@
 # WebUI
 
-[日本語](webui.md) | English
+[日本語](webui.md) | English | [简体中文](webui.zh.md)
 
 A page for drawing, looking and searching in the browser. It runs on Python's standard library alone, so there is nothing to install after `install.sh` (no `pip`, no `npm`). It is meant for desktop computers; on Muse's VM, only starting it was checked.
 

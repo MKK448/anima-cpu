@@ -1,5 +1,5 @@
 // The library: a wall of pictures in their own shapes. Only the rows in sight exist on the page.
-import { h, effect, signal, icon, t, clamp, dayKey, dayName, stored, later, typing, lang } from './core.js';
+import { h, effect, signal, icon, t, clamp, dayKey, dayName, stored, later, typing, locale } from './core.js';
 import { pictures, changedAt, albums, view, favourite, discard, albumAct, scanning, api, failed } from './store.js';
 import { query, place, shape, made, span, sort, took, found, facets, totals, filtered, clearFilters } from './search.js';
 import { button, iconButton, menu, ask } from './controls.js';
@@ -50,7 +50,7 @@ function timeline() {
   const all = facets.v.bars;
   if (all.length < 2) return h('p.none', t('日付がたまると、ここから時期を選べます'));
   const most = Math.max(...all.map((b) => b.n));
-  const name = (b) => new Date(b.from).toLocaleDateString(lang === 'ja' ? 'ja-JP' : undefined, b.unit === 'month' ? { year: 'numeric', month: 'long' } : { month: 'short', day: 'numeric' }) + (b.unit === 'week' ? t(' からの週') : '');
+  const name = (b) => new Date(b.from).toLocaleDateString(locale(), b.unit === 'month' ? { year: 'numeric', month: 'long' } : { month: 'short', day: 'numeric' }) + (b.unit === 'week' ? t(' からの週') : '');
   return h('div.bars', { role: 'group', 'aria-label': t('時期') }, all.slice(-60).map((b) => h('button', { type: 'button', title: `${name(b)}: ${t('{n}枚', { n: b.n })}`, disabled: !b.n,
     'aria-pressed': () => (span.v && span.v[0] === b.from ? 'true' : 'false'), onclick: () => { span.v = span.peek()?.[0] === b.from ? null : [b.from, b.to]; } }, h('i', { style: { height: `${b.n ? 8 + 92 * b.n / most : 0}%` } }))));
 }

@@ -10,6 +10,7 @@
   --r: 9px; --quick: .14s cubic-bezier(.3, .7, .3, 1);
   --font: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", Meiryo, sans-serif;
 }
+html[lang="zh-CN"] { --font: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
   color-scheme: light;
   --bg: #e4e7ea; --panel: #f3f5f6; --raised: #fff; --raised-2: #e6eaed; --sunk: #fff;

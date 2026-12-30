@@ -44,7 +44,7 @@ export const openSettings = panel((which) => {
   };
   const pages = [
     ['image', t('表示'), () => [
-      row(t('言語'), segmented(language, [['auto', t('自動')], ['ja', '日本語'], ['en', 'English']], { onpick: async (v) => { stored('lang', v); language.v = v; await setLanguage(v); location.reload(); } })),
+      row(t('言語'), segmented(language, [['auto', t('自動')], ['ja', '日本語'], ['en', 'English'], ['zh', '简体中文']], { onpick: async (v) => { stored('lang', v); language.v = v; await setLanguage(v); location.reload(); } })),
       row(t('明るさ'), segmented(theme, [['auto', t('自動')], ['dark', t('暗い')], ['light', t('明るい')]])),
       line('monitor', 'リソースの表示', toggle(s('monitor'), t('リソースの表示')), 'CPU・メモリ・温度を上に出します。ページを見ていない間は測りません'),
       () => (s('monitor').v ? line('monitor_interval', '測る間隔(秒)', slider(s('monitor_interval'), { min: 1, max: 10 })) : null),
