@@ -1,6 +1,6 @@
 # WebUI
 
-日本語 | [English](webui.en.md)
+日本語 | [English](webui.en.md) | [简体中文](webui.zh.md)
 
 ブラウザで描いて、見て、探すための画面です。Python の標準ライブラリだけで動くので、`install.sh` のあとに入れるものはありません（`pip` も `npm` も不要）。パソコンで使うためのもので、Muse の VM では、起動することだけを確かめました。
 

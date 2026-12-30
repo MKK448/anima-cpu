@@ -1,4 +1,4 @@
-// The small base everything stands on: signals, elements, texts in two languages, formatting.
+// The small base everything stands on: signals, elements, texts in multiple languages, formatting.
 
 // --- signals: values that things on the page follow ---
 let running = null;                       // the effect that is reading signals now
@@ -155,14 +155,20 @@ export function icon(name, size = 18) {
   return svg;
 }
 
-// --- texts: the Japanese text is the key; English comes from en.js ---
+// --- texts: the Japanese text is the key; other languages come from en.js / zh.js ---
+const LANGUAGES = { en: './en.js', zh: './zh.js' };
+const LOCALES = { ja: 'ja-JP', zh: 'zh-CN' };
 let words = null;
 let patterns = [];
 export let lang = 'ja';
+export const locale = () => LOCALES[lang];
 export async function setLanguage(want) {
-  lang = want === 'auto' ? ((navigator.language || 'ja').startsWith('ja') ? 'ja' : 'en') : want;
-  if (lang !== 'ja') ({ default: words, patterns } = await import('./en.js')); else words = null;
-  document.documentElement.lang = lang;
+  const nav = (navigator.language || 'ja').toLowerCase();
+  const picked = want === 'auto' ? (nav.startsWith('ja') ? 'ja' : nav.startsWith('zh') ? 'zh' : 'en') : want;
+  lang = picked === 'ja' || picked in LANGUAGES ? picked : 'en';
+  if (lang !== 'ja') ({ default: words, patterns } = await import(LANGUAGES[lang]));
+  else { words = null; patterns = []; }
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
 }
 export function t(text, values) {
   let s = text;
@@ -186,7 +192,6 @@ export function duration(s) {
 }
 export const bytes = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.round(n / 1e3)} KB`);
 export const gib = (kib) => (kib / 1048576 >= 100 ? Math.round(kib / 1048576) : (kib / 1048576).toFixed(1));
-const locale = () => (lang === 'ja' ? 'ja-JP' : undefined);
 export function when(time) {
   return new Date(time * 1000).toLocaleString(locale(), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }

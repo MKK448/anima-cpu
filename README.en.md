@@ -1,6 +1,6 @@
 # anima-cpu
 
-[日本語](README.md) | English
+[日本語](README.md) | English | [简体中文](README.zh.md)
 
 **Version: v1.4** ([changes](#changes); not related to the number of the model, Anima Turbo v1.1)
 
