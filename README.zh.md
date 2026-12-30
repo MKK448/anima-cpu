@@ -8,6 +8,13 @@
 
 这是一个非官方项目，与 Anima 开发方（CircleStone Labs）、stable-diffusion.cpp 和 SnapRef 无关。
 
+## 关于本 fork
+
+上游 [sepiablue-ai/anima-cpu](https://github.com/sepiablue-ai/anima-cpu) 主要面向 Muse 的 VM，而本 fork 主要面向 **Gemini Task 模式的 VM**（Debian 12、glibc 2.36、Sapphire Rapids、2 核）。完整的改动列表见 [README.md](README.md)（日文）。
+
+- 发布版 sd-cli 无法在 Debian 12 上启动，因此 `install.sh` 会从源码构建引擎，并放入 `~/anima/bin-fast/`。**请勿删除该文件夹**：它是该环境中唯一的引擎。
+- 请使用 `tools/generate.sh` 生成图像。WebUI 按上游原样附带，但本 fork 不使用它，且它不支持 `bin-fast/`。
+
 ## 功能概览
 
 - 基于 stable-diffusion.cpp（sd-cli）与最小化模型组合，仅使用 CPU 生成 Anima 插画
@@ -103,7 +110,7 @@
 适用于 Linux x86_64。需要 `curl`、`sha256sum`，以及用于解压 zip 的 `unzip` 或 `python3`。发布版 sd-cli 需要 glibc 2.38 及以上（Ubuntu 24.04、Debian 13 等），无法在 Ubuntu 22.04 或 Debian 12 上启动。
 
 ```sh
-git clone --depth 1 https://github.com/sepiablue-ai/anima-cpu ~/anima-cpu
+git clone --depth 1 https://github.com/MKK448/anima-cpu ~/anima-cpu
 bash ~/anima-cpu/install.sh
 ```
 
@@ -241,7 +248,7 @@ WebUI 由 [robustonian](https://github.com/robustonian) 贡献（[PR #3](https:/
 
 - 发布版 sd-cli 内置高速引擎：在支持 AVX-512 VNNI 的 CPU 上像素级无损加速（832×1216 实测：Muse 缩短 23%〜27%，Ryzen AI Max+ 395 约缩短 50%）
 - `tools/convert_lora.py` 新增支持 ComfyUI 格式 LoRA；加上 `--auto` 后仅在需要时转换，并会自动复用已转换的文件；大幅降低转换内存（132 MB 的 LoRA 由 142 MB 降至 17 MB）
-- 只需执行 `git pull` 与 `install.sh` 即可更新：仅重新下载新版 sd-cli（`anima-lowmem-7`，约 36 MB），模型原样保留。此前通过 `tools/build_fast.sh` 生成的 `~/anima/bin-fast/` 已不再使用，可安全删除
+- 只需执行 `git pull` 与 `install.sh` 即可更新：仅重新下载新版 sd-cli（`anima-lowmem-7`，约 36 MB），模型原样保留。此前通过 `tools/build_fast.sh` 生成的 `~/anima/bin-fast/` 已不再使用，可安全删除（此为上游的说明；**本 fork 在 Debian 12 上会使用它，请勿删除**）
 
 ### v1.2（2026-12-27）
 

@@ -10,6 +10,8 @@ GPUなしのCPU環境（Muse VMなど、空きメモリ約1.1GB）で Anima の�
 
 ## このフォーク（Debian 12 / Sapphire Rapids VM 最適化版）での変更点
 
+上流が Muse の VM を主な対象にしているのに対し、このフォークは **Gemini の Task モードの VM** を主な対象にしています。
+
 上流の [sepiablue-ai/anima-cpu](https://github.com/sepiablue-ai/anima-cpu) をベースに、Debian 12（glibc 2.36）・Intel Xeon Platinum 8481C（Sapphire Rapids、2コア、AVX-512 VNNI / BF16 / VBMI）・7.8 GB RAM の VM 環境向けに以下を改変・最適化しています。
 
 - **`install.sh` の glibc 自動判定とネイティブソースビルド対応**: 配布バイナリは glibc 2.38 以降が必須のため、glibc 2.38 未満の環境（Debian 12 など）では自動的に `tools/build_fast.sh` による AVX-512 VNNI + BF16 ネイティブビルドへフォールバックします（`--fast` / `--source` オプションおよび `ANIMA_USER_AGENT` にも対応）。
@@ -17,6 +19,7 @@ GPUなしのCPU環境（Muse VMなど、空きメモリ約1.1GB）で Anima の�
 - **生成ラッパー `tools/generate.sh` を追加**: `bin-fast/sd-cli` の自動選択、`flock` による多重起動防止、プリセット（既定 `hq`: `512×768 → 1024×1536`・12+2ステップ・CFG 1・フルVAEタイル重複 `0.25`、ほか速度重視の `fast` / `quality` / `hires`）、`--full-vae` / `--tae` / `--vae-tiling` 切り替え、LoRA 自動変換、SnapRef キャッシュ指定を 1 コマンドで実行できます。
 - **スキル定義 `skills/anima-cpu/SKILL.md` を VM 環境向けに更新**: `$HOME/anima`・本フォークリポジトリ・`tools/generate.sh` を使用する構成に変更済みです。
 - **WebUI（`webui.sh` / `webui/`）について**: 将来の上流追従（`git merge`）を容易にするため上流コードを無改変のまま同梱していますが、本フォークでは WebUI は未使用（Debian 12 / `bin-fast` 環境向け未対応）です。生成は CLI（`tools/generate.sh`）を使用してください。
+- **`~/anima/bin-fast/` は消さないでください**: この VM で使う唯一のエンジンです。下の v1.3 の変更履歴にある「消してよい」は、配布版の sd-cli が動く環境（glibc 2.38 以降）についての上流の説明です。
 
 ### 本 VM での実測（Intel Xeon Platinum 8481C・2コア・Debian 12・`bin-fast`）
 
@@ -121,7 +124,7 @@ GPUなしのCPU環境（Muse VMなど、空きメモリ約1.1GB）で Anima の�
 Linux x86_64 用。`curl` と `sha256sum`、zip 展開用に `unzip` か `python3` が必要。配布版の sd-cli は glibc 2.38 以降（Ubuntu 24.04、Debian 13 など）で動き、Ubuntu 22.04 や Debian 12 では起動しない。
 
 ```sh
-git clone --depth 1 https://github.com/sepiablue-ai/anima-cpu ~/anima-cpu
+git clone --depth 1 https://github.com/MKK448/anima-cpu ~/anima-cpu
 bash ~/anima-cpu/install.sh
 ```
 
@@ -259,7 +262,7 @@ WebUI は、[robustonian さん](https://github.com/robustonian)の貢献（[PR 
 
 - 配布版の sd-cli に高速エンジンを追加。AVX-512 VNNI のある CPU で、絵を1画素も変えずに速く描く（832×1216 の実測で、Muse は 23〜27%、Ryzen AI Max+ 395 は約50%の短縮）
 - `tools/convert_lora.py` が ComfyUI 形式の LoRA にも対応。`--auto` を付けると、必要なときだけ変換し、2回目からは変換済みのファイルを自動で見つけて使う。変換のメモリを削減（132 MB の LoRA で 142 → 17 MB）
-- 更新は `git pull` して `install.sh` を実行するだけ。新しい sd-cli（`anima-lowmem-7`、約36MB）だけを取り直し、モデルはそのまま使う。`tools/build_fast.sh` で作った `~/anima/bin-fast/` は、もう使わないので消してよい
+- 更新は `git pull` して `install.sh` を実行するだけ。新しい sd-cli（`anima-lowmem-7`、約36MB）だけを取り直し、モデルはそのまま使う。`tools/build_fast.sh` で作った `~/anima/bin-fast/` は、もう使わないので消してよい（上流の説明。**このフォークの Debian 12 では使うので、消さない**）
 
 ### v1.2（2026-12-27）
 
