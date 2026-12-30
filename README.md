@@ -156,7 +156,7 @@ bash ~/anima-cpu/install.sh
 
 ## 高速エンジン（AVX-512）
 
-[robustonian さん](https://github.com/robustonian)作（[PR #2](https://github.com/sepiablue-ai/anima-cpu/pull/2））。v1.3 から配布版の sd-cli に入っていて、対応する CPU では自動で使われる。
+[robustonian さん](https://github.com/robustonian)作（[PR #2](https://github.com/sepiablue-ai/anima-cpu/pull/2)）。v1.3 から配布版の sd-cli に入っていて、対応する CPU では自動で使われる。
 
 AVX-512 VNNI のある CPU（AMD Zen 4 / Zen 5、Intel Ice Lake や Cascade Lake 以降のサーバー用など）で、描画と画像への変換を速くする。描く絵は v1.2 と **1画素も変わらない**。対応していない CPU では元の計算のまま動き、絵も同じ。どれだけ速くなるかは、CPU と混み具合で変わる。
 
@@ -226,7 +226,7 @@ Animaは CircleStone Labs Non-Commercial License。モデルと派生物（LoRA�
 
 ### v1.3（2026-12-29）
 
-高速エンジンと LoRA 変換の改良は、[robustonian さん](https://github.com/robustonian)の貢献（[PR #2](https://github.com/sepiablue-ai/anima-cpu/pull/2））。
+高速エンジンと LoRA 変換の改良は、[robustonian さん](https://github.com/robustonian)の貢献（[PR #2](https://github.com/sepiablue-ai/anima-cpu/pull/2)）。
 
 - 配布版の sd-cli に高速エンジンを追加。AVX-512 VNNI のある CPU で、絵を1画素も変えずに速く描く（832×1216 の実測で、Muse は 23〜27%、Ryzen AI Max+ 395 は約50%の短縮）
 - `tools/convert_lora.py` が ComfyUI 形式の LoRA にも対応。`--auto` を付けると、必要なときだけ変換し、2回目からは変換済みのファイルを自動で見つけて使う。変換のメモリを削減（132 MB の LoRA で 142 → 17 MB）
