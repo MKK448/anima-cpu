@@ -8,6 +8,13 @@ Steps and scripts for generating Anima illustrations on a CPU-only machine witho
 
 This is an unofficial project, not affiliated with Anima's developer (CircleStone Labs), stable-diffusion.cpp or SnapRef.
 
+## About this fork
+
+Upstream, [sepiablue-ai/anima-cpu](https://github.com/sepiablue-ai/anima-cpu), is made mainly for Muse's VM. This fork is made mainly for **the VM of Gemini's Task mode** (Debian 12 with glibc 2.36, Sapphire Rapids, 2 cores). The full list of changes is in [README.md](README.md) (Japanese).
+
+- The released sd-cli does not start on Debian 12, so `install.sh` builds the engine from source into `~/anima/bin-fast/`. **Do not delete that folder**: it is the only engine there.
+- Draw with `tools/generate.sh`. The WebUI is included unchanged from upstream, but it is not used in this fork and does not support `bin-fast/`.
+
 ## What it does
 
 - Generates Anima illustrations on the CPU alone with stable-diffusion.cpp (sd-cli) and a minimal set of models
@@ -103,7 +110,7 @@ From left: the reference picture, with SnapRef, without SnapRef (same prompt and
 For Linux x86_64. Requires `curl`, `sha256sum`, and either `unzip` or `python3` to extract the zip. The released sd-cli runs with glibc 2.38 or later (Ubuntu 24.04, Debian 13 and others); it does not start on Ubuntu 22.04 or Debian 12.
 
 ```sh
-git clone --depth 1 https://github.com/sepiablue-ai/anima-cpu ~/anima-cpu
+git clone --depth 1 https://github.com/MKK448/anima-cpu ~/anima-cpu
 bash ~/anima-cpu/install.sh
 ```
 
@@ -241,7 +248,7 @@ The fast engine and the changes to the LoRA converter were contributed by [robus
 
 - The released sd-cli now has the fast engine: on CPUs with AVX-512 VNNI the same images, to the last pixel, in less time (at 832×1216, 23 to 27% less on Muse and about 50% less on a Ryzen AI Max+ 395)
 - `tools/convert_lora.py` also reads LoRAs in the ComfyUI format. With `--auto` it converts only when needed and finds a file converted earlier by itself. It needs less memory (142 → 17 MB for a 132 MB LoRA)
-- To update, run `git pull` and `install.sh`: only the new sd-cli (`anima-lowmem-7`, about 36 MB) is fetched, and the models stay. A `~/anima/bin-fast/` made with `tools/build_fast.sh` is not used any more and can be deleted
+- To update, run `git pull` and `install.sh`: only the new sd-cli (`anima-lowmem-7`, about 36 MB) is fetched, and the models stay. A `~/anima/bin-fast/` made with `tools/build_fast.sh` is not used any more and can be deleted (this is about upstream; **on Debian 12 this fork uses it, so keep it**)
 
 ### v1.2 (2026-12-27)
 
