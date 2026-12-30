@@ -233,6 +233,7 @@ WebUI は、[robustonian さん](https://github.com/robustonian)の貢献（[PR 
 
 - ブラウザで描いて、見て、探せる WebUI を追加（`webui.sh`、[docs/webui.md](docs/webui.md)）。使わなければ、これまでと同じように動く
 - sd-cli とモデルは v1.3 と同じ
+- WebUI と説明書が簡体字中国語に対応（[zhuanqianfish さん](https://github.com/zhuanqianfish)、[PR #4](https://github.com/sepiablue-ai/anima-cpu/pull/4)）
 
 ### v1.3（2026-12-29）
 

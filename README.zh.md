@@ -233,6 +233,7 @@ WebUI 由 [robustonian](https://github.com/robustonian) 贡献（[PR #3](https:/
 
 - 新增可在浏览器中绘制、浏览和搜索的 WebUI（`webui.sh`、[docs/webui.zh.md](docs/webui.zh.md)）。不使用时一切保持原样
 - sd-cli 与模型与 v1.3 相同
+- WebUI 与说明文档新增简体中文支持（[zhuanqianfish](https://github.com/zhuanqianfish)，[PR #4](https://github.com/sepiablue-ai/anima-cpu/pull/4)）
 
 ### v1.3（2026-12-29）
 

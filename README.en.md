@@ -233,6 +233,7 @@ The WebUI was contributed by [robustonian](https://github.com/robustonian) ([PR 
 
 - Added a WebUI to draw, browse and search in the browser (`webui.sh`, [docs/webui.en.md](docs/webui.en.md)). Without it, everything works as before
 - sd-cli and the models are the same as in v1.3
+- The WebUI and the docs are also in Simplified Chinese ([zhuanqianfish](https://github.com/zhuanqianfish), [PR #4](https://github.com/sepiablue-ai/anima-cpu/pull/4))
 
 ### v1.3 (2026-12-29)
 
