@@ -20,8 +20,10 @@ DEST="${ANIMA_HOME:-$HOME/anima}"
 WORK="${XDG_CACHE_HOME:-$HOME/.cache}/anima-cpu/fast"
 PATCHES="$(cd "$(dirname "${BASH_SOURCE[0]}")/../patches" && pwd)"
 SD_REPO=https://github.com/sepiablue-ai/stable-diffusion.cpp
-SD_COMMIT=007deba42d0bb4a66062ccbc4c96d39dcc4c2bd7  # branch anima-lowmem, the source of the release
-SD_TAG=anima-lowmem-6  # that release: the one in install.sh, whose pictures the fast engine draws
+# anima-lowmem-6. With patches/fast_engine.patch, applied below, its code is that of anima-lowmem-7, which has the patch
+# already: do not set this to the commit of anima-lowmem-7, or the patch no longer applies.
+SD_COMMIT=007deba42d0bb4a66062ccbc4c96d39dcc4c2bd7
+SD_TAG=anima-lowmem-7  # the release this corresponds to: the same tag as in install.sh, change both together
 
 say() { printf '%s\n' "$1" >&2; }
 fail() { printf 'build_fast: %s\n' "$1" >&2; exit 1; }

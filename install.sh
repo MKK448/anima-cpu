@@ -39,9 +39,9 @@ SNAPREF_MODEL='snapref_v3.safetensors|763737160|bb386052eb97e8339c26711c05d297fb
 # anima-snapref, c449be7) and the patches in patches/, built with the CMake options of the upstream
 # Linux release plus GGML_LLAMAFILE=ON.
 # It goes to bin-lowmem/, so that a bin/ or bin-snapref/ of an earlier anima-cpu stays as it is.
-SD_TAG=anima-lowmem-6
-SD_URL=https://github.com/sepiablue-ai/stable-diffusion.cpp/releases/download/anima-lowmem-6/sd-anima-lowmem-6-bin-Linux-Ubuntu-24.04-x86_64.zip
-SD_SHA=61e6c833daf84c85dbf9e83e41899e906694a30c6f69f4df82f9641427d72368
+SD_TAG=anima-lowmem-7  # the same tag as in tools/build_fast.sh: change both together
+SD_URL=https://github.com/sepiablue-ai/stable-diffusion.cpp/releases/download/anima-lowmem-7/sd-anima-lowmem-7-bin-Linux-Ubuntu-24.04-x86_64.zip
+SD_SHA=2b862e82ab72d71c20512e6bea404c3158c254a76f6f6e6c7985dc6c0e19f9fa
 
 # saved as | bytes | SHA256 | URL
 MODELS='
