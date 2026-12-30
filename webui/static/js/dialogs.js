@@ -51,7 +51,7 @@ export const openSettings = panel((which) => {
       row(t('終わったら知らせる'), segmented(notify, [['off', t('しない')], ['sound', t('音')], ['system', t('通知')]], { onpick: async (v) => { if (v === 'system' && 'Notification' in window) { if (await Notification.requestPermission() !== 'granted') { toast(t('ブラウザで通知が許可されていません')); return; } } notify.v = v; } }), { hint: t('待ち列がすべて終わったときに知らせます') })]],
     ['cpu', t('エンジン'), () => [
       row(t('CPU の使い方'), segmented(load, loads.map(([, name], i) => [i, name]), { onpick: (i) => { [s('threads').v, , s('nice').v] = loads[i]; } }), { hint: t('控えめにするほど、ほかの作業が軽くなり、描くのは遅くなります') }),
-      line('threads', 'スレッド数', slider(s('threads'), { min: 0, max: cpu.threads, auto: [0, t('自動')] }), '0 で自動(このパソコンでは {n} 個)。論理コアすべてを使うと、かえって遅くなります'.replace('{n}', cpu.cores)),
+      line('threads', 'スレッド数', slider(s('threads'), { min: 0, max: cpu.threads, auto: [0, t('自動')] }), t('0 で自動(このパソコンでは {n} 個)。論理コアすべてを使うと、かえって遅くなります', { n: cpu.cores })),
       line('nice', '譲る度合い', slider(s('nice'), { min: 0, max: 19 }), '大きいほど、ほかのプログラムを優先します'),
       line('keep_alive', 'モデルを残す時間', select(s('keep_alive'), [[-1, t('自動(メモリに余裕があれば 10 分)')], [0, t('描き終わったらすぐ手放す')], [5, t('{n}分', { n: 5 })], [10, t('{n}分', { n: 10 })], [30, t('{n}分', { n: 30 })], [120, t('{n}分', { n: 120 })], [1440, t('ずっと')]]), '残しておくと、次の 1 枚がすぐ始まります'),
       server.v.models.length > 1 ? line('model', 'モデル', select(s('model'), server.v.models.map((m) => [m, m]))) : row(t('モデル'), h('span.dim', settings.v.model)),
