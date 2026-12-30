@@ -13,7 +13,7 @@
 # Files found in assets/ next to this script are used instead of being downloaded (same SHA256 check).
 set -euo pipefail
 
-VERSION=1.2-vm  # VM-optimized fork of anima-cpu v1.2
+VERSION=1.4  # of anima-cpu; the changes are listed in README.md
 
 DEST="${ANIMA_HOME:-$HOME/anima}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
