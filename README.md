@@ -1,8 +1,8 @@
 # anima-cpu
 
-日本語 | [English](README.en.md)
+日本語 | [English](README.en.md) | [简体中文](README.zh.md)
 
-**バージョン: v1.3**（[変更履歴](#変更履歴)。モデルの Anima Turbo v1.1 とは別の番号）
+**バージョン: v1.4**（[変更履歴](#変更履歴)。モデルの Anima Turbo v1.1 とは別の番号）
 
 GPUなしのCPU環境（Muse VMなど、空きメモリ約1.1GB）で Anima のイラストを生成するための手順とスクリプトです。
 
@@ -16,6 +16,7 @@ GPUなしのCPU環境（Muse VMなど、空きメモリ約1.1GB）で Anima の�
 - **`tools/build_fast.sh` の自動依存解決と高速化**: `cmake` / `ninja` が未導入でも root 権限なしで `pip3 --user` から自動導入し、既定のビルド対象を `sd-cli` のみに絞ることでビルド時間を短縮しています（`--with-server` / `--clean-cache` オプション対応）。
 - **生成ラッパー `tools/generate.sh` を追加**: `bin-fast/sd-cli` の自動選択、`flock` による多重起動防止、プリセット（既定 `hq`: `512×768 → 1024×1536`・12+2ステップ・CFG 1・フルVAEタイル重複 `0.25`、ほか速度重視の `fast` / `quality` / `hires`）、`--full-vae` / `--tae` / `--vae-tiling` 切り替え、LoRA 自動変換、SnapRef キャッシュ指定を 1 コマンドで実行できます。
 - **スキル定義 `skills/anima-cpu/SKILL.md` を VM 環境向けに更新**: `$HOME/anima`・本フォークリポジトリ・`tools/generate.sh` を使用する構成に変更済みです。
+- **WebUI（`webui.sh` / `webui/`）について**: 将来の上流追従（`git merge`）を容易にするため上流コードを無改変のまま同梱していますが、本フォークでは WebUI は未使用（Debian 12 / `bin-fast` 環境向け未対応）です。生成は CLI（`tools/generate.sh`）を使用してください。
 
 ### 本 VM での実測（Intel Xeon Platinum 8481C・2コア・Debian 12・`bin-fast`）
 
@@ -46,6 +47,7 @@ GPUなしのCPU環境（Muse VMなど、空きメモリ約1.1GB）で Anima の�
 - sd-scripts形式・ComfyUI形式のキャラLoRAを sd.cpp 形式に変換して適用可能（`tools/convert_lora.py`、手順は SKILL.md）
 - **LoRAなしで、参照画像1枚からキャラを再現**（[SnapRef](https://github.com/ArcAnima/SnapRef) v3 を sd.cpp に移植。`-r 画像 --snapref snapref_v3.safetensors`）。同じ参照画像の2枚目からは、保存した解析結果を使うので短くなる（Muse 実測：v1.2 832×1216 二段階で 3分45秒 → 3分11秒、v1.1 512×512 混雑時で 3分15秒 → 2分38秒）
 - **絵を1画素も変えずに速く描く高速エンジン**（AVX-512 VNNI のある CPU 用。832×1216 の実測で、Muse は 23〜27%、Ryzen AI Max+ 395 は約50%の短縮。v1.3 から配布版の sd-cli に入っていて、設定はいらない。[下の説明](#高速エンジンavx-512)）
+- **ブラウザで描いて、見て、探せる WebUI**（パソコン向け。`webui.sh` で起動し、追加のインストールは不要。[下の説明](#webui)）
 
 ## v1.2 と v1.3 の比較（832×1216 二段階生成、Muse 実測、2026-12-29）
 
@@ -138,7 +140,7 @@ git -C ~/anima-cpu pull
 bash ~/anima-cpu/install.sh
 ```
 
-- 新しくなったものだけを取り直す。v1.2 から v1.3 では sd-cli（約36MB）だけで、モデル・LoRA・描いた絵はそのまま残る。
+- 新しくなったものだけを取り直す。v1.2 から v1.3 では sd-cli（約36MB）だけで、モデル・LoRA・描いた絵はそのまま残る。v1.3 から v1.4 では、取り直すものはない。
 - エージェントのスキルとして使う場合は、描く前に毎回この2つを実行する手順になっているので、自動で更新される。
 
 ### install.sh がすること
@@ -156,7 +158,7 @@ bash ~/anima-cpu/install.sh
 
 ## 高速エンジン（AVX-512）
 
-[robustonian さん](https://github.com/robustonian)作（[PR #2](https://github.com/sepiablue-ai/anima-cpu/pull/2））。v1.3 から配布版の sd-cli に入っていて、対応する CPU では自動で使われる。
+[robustonian さん](https://github.com/robustonian)作（[PR #2](https://github.com/sepiablue-ai/anima-cpu/pull/2)）。v1.3 から配布版の sd-cli に入っていて、対応する CPU では自動で使われる。
 
 AVX-512 VNNI のある CPU（AMD Zen 4 / Zen 5、Intel Ice Lake や Cascade Lake 以降のサーバー用など）で、描画と画像への変換を速くする。描く絵は v1.2 と **1画素も変わらない**。対応していない CPU では元の計算のまま動き、絵も同じ。どれだけ速くなるかは、CPU と混み具合で変わる。
 
@@ -179,6 +181,24 @@ Ryzen での専有メモリの最大は、512×512 で 219 → 172 MB、832×121
 
 - **切るとき:** `SD_FAST_BLOCK=0`・`SD_FAST_CONV=0`・`SD_FAST_MATMUL=0` で、それぞれを元の計算に戻せる（絵は同じ）。
 - **確かめたこと:** 大きさ・ステップ数・CFG・LoRA・下絵・SnapRef などを変えた55通りで、すべての画素が一致。GCC 11〜15 と、仮想マシンで切り替えた4種類の CPU（Zen 4、Cooper Lake、Ice Lake、Cascade Lake）でも一致。Muse でも同じ絵になった。AVX-512 のない Core i3-12100F でも、公開版の Q4_K_M で v1.2 と全画素一致。AMX のある Xeon（Sapphire Rapids）でも一致。ここに挙げたもののほかの実機では、まだ試していない。仕組みと計測の詳細は [docs/benchmarks.md](docs/benchmarks.md#the-fast-engine-2026-12-29)（英語）。
+
+## WebUI
+
+<img src="docs/images/webui.jpg" width="720" alt="WebUI の画面">
+
+```sh
+bash ~/anima-cpu/webui.sh
+```
+
+ブラウザで `http://127.0.0.1:7860/` が開く。Python の標準ライブラリだけで動くので、`install.sh` のあとに入れるものはない。パソコンで使うためのもので、Muse の VM では、起動することだけを確かめた。
+
+- 日本語で打つと英語のタグが出る入力欄、途中経過の表示、待ち列、LoRA・参照画像・下絵・部分修正・高精細化・比較表
+- 描いた絵の検索・絞り込み・比較（`sd-cli` や ComfyUI で描いた絵も）。1万枚でも検索は数ミリ秒
+- CPU・メモリ・温度の表示（見ている間だけ測る）
+- 使わない間はモデルを手放し、メモリを空ける
+- 起動したパソコンからしか開けない。`--lan` を付けたときだけ、同じネットワークの PC やスマホからも、起動時に表示される鍵付きの URL で開ける
+
+使い方と実測は [docs/webui.md](docs/webui.md)。
 
 ## Muse で使うときの注意
 
@@ -220,13 +240,22 @@ Animaは CircleStone Labs Non-Commercial License。モデルと派生物（LoRA�
 - **Muse の VM（2026-12-29、v1.3、AMD EPYC 9D25 / `zen4`）:** 832×1216 二段階生成の t2i・キャラLoRA・SnapRef（新しい参照画像）で、v1.2 と全画素一致、時間は 23〜27% 短縮を確認済み。
 - **WSL2（Ubuntu 24.04、v1.2）:** 512×512、832×1216 二段階生成、キャラLoRA、SnapRef、オフライン導入を Anima base の Q4 で確認済み。
 - **WSL2（Ubuntu 24.04、Core i3-12100F、AVX-512 なし、v1.3）:** 空のフォルダへの新規導入と、v1.2 からの更新、公開版の Q4_K_M で v1.2 と全画素一致（512×512、832×1216 二段階生成、キャラLoRA、SnapRef）を確認済み。
-- **AMD Ryzen AI Max+ 395（Ubuntu 24.04、2026-12-29）:** 高速エンジンを robustonian さんが確認済み。
+- **WSL2（Ubuntu 24.04、Core i3-12100F、WebUI、2026-12-30）:** Windows のブラウザから開いて描き、`sd-cli` と全画素一致（512×512、832×1216 二段階生成、キャラLoRA、SnapRef）を確認済み。
+- **AMD Ryzen AI Max+ 395（Ubuntu 24.04、2026-12-29）:** 高速エンジンと、v1.3 での WebUI を robustonian さんが確認済み。
 
 ## 変更履歴
 
+### v1.4（2026-12-30）
+
+WebUI は、[robustonian さん](https://github.com/robustonian)の貢献（[PR #3](https://github.com/sepiablue-ai/anima-cpu/pull/3)）。
+
+- ブラウザで描いて、見て、探せる WebUI を追加（`webui.sh`、[docs/webui.md](docs/webui.md)）。使わなければ、これまでと同じように動く
+- sd-cli とモデルは v1.3 と同じ
+- WebUI と説明書が簡体字中国語に対応（[zhuanqianfish さん](https://github.com/zhuanqianfish)、[PR #4](https://github.com/sepiablue-ai/anima-cpu/pull/4)）
+
 ### v1.3（2026-12-29）
 
-高速エンジンと LoRA 変換の改良は、[robustonian さん](https://github.com/robustonian)の貢献（[PR #2](https://github.com/sepiablue-ai/anima-cpu/pull/2））。
+高速エンジンと LoRA 変換の改良は、[robustonian さん](https://github.com/robustonian)の貢献（[PR #2](https://github.com/sepiablue-ai/anima-cpu/pull/2)）。
 
 - 配布版の sd-cli に高速エンジンを追加。AVX-512 VNNI のある CPU で、絵を1画素も変えずに速く描く（832×1216 の実測で、Muse は 23〜27%、Ryzen AI Max+ 395 は約50%の短縮）
 - `tools/convert_lora.py` が ComfyUI 形式の LoRA にも対応。`--auto` を付けると、必要なときだけ変換し、2回目からは変換済みのファイルを自動で見つけて使う。変換のメモリを削減（132 MB の LoRA で 142 → 17 MB）

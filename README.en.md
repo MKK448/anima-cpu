@@ -1,8 +1,8 @@
 # anima-cpu
 
-[日本語](README.md) | English
+[日本語](README.md) | English | [简体中文](README.zh.md)
 
-**Version: v1.3** ([changes](#changes); not related to the number of the model, Anima Turbo v1.1)
+**Version: v1.4** ([changes](#changes); not related to the number of the model, Anima Turbo v1.1)
 
 Steps and scripts for generating Anima illustrations on a CPU-only machine without a GPU (such as a Muse VM with about 1.1 GB of free memory).
 
@@ -29,6 +29,7 @@ This is an unofficial project, not affiliated with Anima's developer (CircleSton
 - Converts character LoRAs in sd-scripts or ComfyUI format to the sd.cpp format so they can be applied (`tools/convert_lora.py`; see SKILL.md)
 - **Draws the character of one reference picture, without a LoRA** ([SnapRef](https://github.com/ArcAnima/SnapRef) v3, ported to sd.cpp: `-r picture --snapref snapref_v3.safetensors`). From the second image of the same picture on, what was read from it is reused, which takes less time (measured on Muse: 3 min 45 s → 3 min 11 s at two-stage 832×1216 in v1.2; 3 min 15 s → 2 min 38 s at 512×512 busy in v1.1)
 - **A fast engine: the same images, to the last pixel, in less time** (for CPUs with AVX-512 VNNI; at 832×1216, 23 to 27% less on Muse and about 50% less on a Ryzen AI Max+ 395; part of the released sd-cli since v1.3, nothing to set up, see [below](#the-fast-engine-avx-512))
+- **A WebUI to draw, browse and search in the browser** (for desktop computers; `webui.sh` starts it, with nothing more to install, see [below](#webui))
 
 ## v1.2 vs v1.3 (two-stage 832×1216, measured on Muse, 2026-12-29)
 
@@ -121,7 +122,7 @@ git -C ~/anima-cpu pull
 bash ~/anima-cpu/install.sh
 ```
 
-- Only what has changed is downloaded. From v1.2 to v1.3 that is sd-cli (about 36 MB); the models, LoRAs and your images stay as they are.
+- Only what has changed is downloaded. From v1.2 to v1.3 that is sd-cli (about 36 MB); the models, LoRAs and your images stay as they are. From v1.3 to v1.4 nothing is downloaded again.
 - When an agent uses this as a skill, updates are automatic: the skill has it run both commands every time before drawing.
 
 ### What install.sh does
@@ -163,6 +164,24 @@ On the Ryzen, the peak anonymous memory went from 219 to 172 MB at 512×512, fro
 - **Turning it off:** `SD_FAST_BLOCK=0`, `SD_FAST_CONV=0` and `SD_FAST_MATMUL=0` go back to the original code for each part (the image is the same).
 - **Checked:** every pixel is the same in 55 combinations of size, steps, CFG, LoRAs, init images, SnapRef and other options, with GCC 11 to 15, and on four kinds of CPUs in virtual machines (Zen 4, Cooper Lake, Ice Lake, Cascade Lake). The images are the same on Muse, on a Core i3-12100F without AVX-512 (the published Q4_K_M) and on a Xeon with AMX (Sapphire Rapids). Machines other than those named here have not been tried yet. How it works and how it was measured: [docs/benchmarks.md](docs/benchmarks.md#the-fast-engine-2026-12-29).
 
+## WebUI
+
+<img src="docs/images/webui.jpg" width="720" alt="The WebUI">
+
+```sh
+bash ~/anima-cpu/webui.sh
+```
+
+The browser opens `http://127.0.0.1:7860/`. It runs on Python's standard library alone, so there is nothing to install after `install.sh`. It is meant for desktop computers; on Muse's VM, only starting it was checked.
+
+- A prompt field with suggestions, live previews, a queue, LoRAs, reference pictures, redrawing of whole pictures or painted parts, refining, comparison tables
+- Searching, filtering and comparing what you drew (also with `sd-cli` or ComfyUI); a search takes a few milliseconds even among 10,000 pictures
+- CPU, memory and temperature, measured only while you look
+- Lets go of the model when idle, so that the memory is free
+- Only the computer it runs on can open the page. With `--lan`, computers and phones in the same network can, too, at an address with a key that is printed at the start
+
+How to use it, and measurements: [docs/webui.en.md](docs/webui.en.md).
+
 ## Notes for Muse
 
 - **Muse's chat replies slow down while installing and while generating.** Muse's VM has shared CPUs (worth about 1.5 cores), and the agent itself runs on the same VM's CPU and memory. Installing takes a few minutes and each image about 1.5 to 3.5 minutes (longer when busy or depending on settings and host CPU); expect the chat to respond sluggishly meanwhile.
@@ -203,9 +222,18 @@ Anima is under the CircleStone Labs Non-Commercial License. The model and its de
 - **Muse's VM (2026-12-29, v1.3, AMD EPYC 9D25 / `zen4`):** two-stage 832×1216 with t2i, a character LoRA and SnapRef (a new reference picture): the same images as v1.2 to the last pixel, in 23 to 27% less time.
 - **WSL2 (Ubuntu 24.04, v1.2):** 512×512, 832×1216 in two stages, a character LoRA, SnapRef, and offline install were checked with a Q4 of Anima base.
 - **WSL2 (Ubuntu 24.04, Core i3-12100F, no AVX-512, v1.3):** a new installation into an empty folder, updating from v1.2, and the same images as v1.2 to the last pixel with the published Q4_K_M (512×512, 832×1216 in two stages, a character LoRA, SnapRef) were checked.
-- **AMD Ryzen AI Max+ 395 (Ubuntu 24.04, 2026-12-29):** the fast engine was checked by robustonian.
+- **WSL2 (Ubuntu 24.04, Core i3-12100F, WebUI, 2026-12-30):** opened in the browser of Windows; the images are the same as those of `sd-cli` to the last pixel (512×512, 832×1216 in two stages, a character LoRA, SnapRef).
+- **AMD Ryzen AI Max+ 395 (Ubuntu 24.04, 2026-12-29):** the fast engine, and the WebUI with v1.3, were checked by robustonian.
 
 ## Changes
+
+### v1.4 (2026-12-30)
+
+The WebUI was contributed by [robustonian](https://github.com/robustonian) ([PR #3](https://github.com/sepiablue-ai/anima-cpu/pull/3)).
+
+- Added a WebUI to draw, browse and search in the browser (`webui.sh`, [docs/webui.en.md](docs/webui.en.md)). Without it, everything works as before
+- sd-cli and the models are the same as in v1.3
+- The WebUI and the docs are also in Simplified Chinese ([zhuanqianfish](https://github.com/zhuanqianfish), [PR #4](https://github.com/sepiablue-ai/anima-cpu/pull/4))
 
 ### v1.3 (2026-12-29)
 
